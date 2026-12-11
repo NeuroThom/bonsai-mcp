@@ -172,4 +172,11 @@ Set the `BONSAI_CLAUDE_FULL_ENVIRONMENT` environment variable before starting th
 The following improvements are planned and not available today:
 
 - Reloading the workflow in the editor when Claude Code changes it.
+- Saving the open workflow from Claude Code, including the first save of a new workflow into the project folder. Live edits are left unsaved today, and the user saves them. This needs a new editor service.
+- Externalizing a property through the live editing tools, the way the editor's Externalize Property command does. Today the editor refuses the edit, so an included workflow saved by Claude Code exposes no properties unless Claude Code edits the saved file by hand.
+- Starting and stopping the open workflow from Claude Code, behind the user's permission. Today the user presses Start. This needs a new editor service.
+- Loading the Bonsai tools when the panel session starts. Claude Code defers them today, so the first round trip of every conversation is spent fetching them.
+- Sending a warm-up request when the panel opens, so the tools, the primer and the list of installed packages are in the conversation before the first prompt.
+- Carrying on automatically after a package install. The conversation is resumed when the editor restarts, but the user has to tell Claude Code that the package is installed before it continues.
+- Showing on the strip above the terminal how full the conversation's context is, which model is in use and which permission mode is active, with a picker for the model and one for the mode, as the Claude Code extension for Visual Studio Code does. Today these are reached only through Claude Code's own commands typed into the terminal, such as `/model`.
 - Distribution as a Bonsai package, once the editor plugin extension point is available in a Bonsai release.

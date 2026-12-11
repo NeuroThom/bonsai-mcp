@@ -227,3 +227,5 @@ The following are planned and not available today:
 - Starting the bridge automatically from the tool server.
 - Static checks reported through `getDiagnostics`, such as missing include targets and xmlns assemblies absent from `Bonsai.config`.
 - Expanding workflows embedded as resources in package assemblies.
+- Checking that the workflow builds after `editWorkflow` applies an edit, and returning the build errors in the tool result. Today the tool, dry run included, checks only that the edits apply, so a workflow that cannot start, such as one with a missing operator between two nodes, is found when the user presses Start.
+- Falling back to the environment of the running editor when the open workflow has never been saved. Today the catalogue and operator lookups fail with "no .bonsai/Bonsai.config found" in that case, because the editor's folder is not inside a project.
