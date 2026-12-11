@@ -47,7 +47,7 @@ static class DoctorCommand
     internal static void ReportDeployments(IReadOnlyList<EditorInfo> editors, TextWriter output, string? source)
     {
         var built = source != null && File.Exists(Path.Combine(source, PluginDeployment.PluginAssemblyName));
-        output.WriteLine($"plugin build     {source ?? "(not a bonsai-claude checkout)"}  "
+        output.WriteLine($"plugin build     {source ?? "(not a bonsai-mcp checkout)"}  "
             + $"{(built ? "built" : "not built")}");
         if (source == null || !built)
         {

@@ -26,7 +26,7 @@ The plugin is not yet distributed as a package. Build it from source and copy it
 
    The editor executable is written to `artifacts\bin\Bonsai\debug\Bonsai.exe` in the fork.
 
-2. Build the plugin from the bonsai-claude repository. The project references the fork's `Bonsai.Core` and `Bonsai.Design` assemblies. By default it expects the fork at `..\..\bonsai-rx\bonsai` relative to the bonsai-claude repository; pass `BonsaiForkArtifacts` to point at the `artifacts\bin` folder of a clone elsewhere:
+2. Build the plugin from the bonsai-mcp repository. The project references the fork's `Bonsai.Core` and `Bonsai.Design` assemblies. By default it expects the fork at `..\..\bonsai-rx\bonsai` relative to the bonsai-mcp repository; pass `BonsaiForkArtifacts` to point at the `artifacts\bin` folder of a clone elsewhere:
 
    ```powershell
    dotnet build src\Bonsai.ClaudeCode\Bonsai.ClaudeCode.csproj -p:BonsaiForkArtifacts=C:\src\bonsai\artifacts\bin

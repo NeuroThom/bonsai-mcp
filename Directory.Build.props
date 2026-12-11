@@ -8,9 +8,9 @@
     <Version>0.1.0</Version>
     <Authors>NeuroGears</Authors>
     <Company>NeuroGears</Company>
-    <RepositoryUrl>https://github.com/NeuroThom/bonsai-claude</RepositoryUrl>
+    <RepositoryUrl>https://github.com/NeuroThom/bonsai-mcp</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/NeuroThom/bonsai-claude</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/NeuroThom/bonsai-mcp</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <IsPackable>false</IsPackable>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

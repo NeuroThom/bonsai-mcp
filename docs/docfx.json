@@ -23,9 +23,9 @@
     "output": "_site",
     "template": [ "default", "modern" ],
     "globalMetadata": {
-      "_appName": "bonsai-claude",
-      "_appTitle": "bonsai-claude",
-      "_appFooter": "bonsai-claude: Claude Code integration for the Bonsai editor",
+      "_appName": "bonsai-mcp",
+      "_appTitle": "bonsai-mcp",
+      "_appFooter": "bonsai-mcp: Claude Code integration for the Bonsai editor",
       "_enableSearch": true,
       "pdf": false
     }

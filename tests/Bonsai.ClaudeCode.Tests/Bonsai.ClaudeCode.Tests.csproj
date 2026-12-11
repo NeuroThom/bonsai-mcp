@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- net472, because the plugin under test and the editor assemblies it binds to are .NET
-         Framework. This project is deliberately absent from bonsai-claude.ci.slnf, which is why
+         Framework. This project is deliberately absent from bonsai-mcp.ci.slnf, which is why
          the suite is local only; see README.md. -->
     <TargetFramework>net472</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>

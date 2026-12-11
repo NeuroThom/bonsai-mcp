@@ -13,8 +13,8 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   # Bonsai.ClaudeCode references assemblies from a local build of the bonsai-rx fork, which is not
-  # available here; the filter lists every other project in bonsai-claude.slnx.
-  SOLUTION: bonsai-claude.ci.slnf
+  # available here; the filter lists every other project in bonsai-mcp.slnx.
+  SOLUTION: bonsai-mcp.ci.slnf
 
 jobs:
   build:

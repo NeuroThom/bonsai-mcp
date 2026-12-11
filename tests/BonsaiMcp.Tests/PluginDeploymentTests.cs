@@ -239,7 +239,7 @@ public sealed class PluginDeploymentTests : IDisposable
     {
         var output = new StringWriter();
         DoctorCommand.ReportDeployments([], output, null);
-        Assert.Contains("plugin build     (not a bonsai-claude checkout)  not built", output.ToString());
+        Assert.Contains("plugin build     (not a bonsai-mcp checkout)  not built", output.ToString());
     }
 
     [Fact]
