@@ -7,7 +7,8 @@
       "src\\BonsaiMcp.Bridge\\BonsaiMcp.Bridge.csproj",
       "src\\BonsaiMcp.Cli\\BonsaiMcp.Cli.csproj",
       "src\\BonsaiMcp\\BonsaiMcp.csproj",
-      "tests\\BonsaiMcp.Tests\\BonsaiMcp.Tests.csproj"
+      "tests\\BonsaiMcp.Tests\\BonsaiMcp.Tests.csproj",
+      "tests\\EmbeddedWorkflowFixture\\EmbeddedWorkflowFixture.csproj"
     ]
   }
 }

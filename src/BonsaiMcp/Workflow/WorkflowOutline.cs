@@ -6,7 +6,10 @@ namespace BonsaiMcp.Workflow;
 
 public sealed record OutlineOptions
 {
-    /// <summary>Follow <c>IncludeWorkflow</c> nodes to files on disk and outline them inline.</summary>
+    /// <summary>
+    /// Follow <c>IncludeWorkflow</c> nodes to files on disk, and to workflows embedded in package
+    /// assemblies, and outline them inline.
+    /// </summary>
     public bool ResolveIncludes { get; init; } = true;
 
     /// <summary>How many levels of nested workflows (groups and includes) to expand below the root.</summary>
@@ -53,9 +56,24 @@ public sealed class WorkflowOutline
     /// <summary>Printed above the nodes of an expanded include, which the editor refuses to edit.</summary>
     const string ReadOnlyInclude = "(included workflow, read only: the numbers are positions in that file, not editable addresses)";
 
+    /// <summary>
+    /// Printed above the nodes of an expanded embedded include. The workflow lives inside a package
+    /// assembly, so an edit to it could never be saved.
+    /// </summary>
+    const string ReadOnlyEmbedded = "(embedded workflow, read only: it lives in a package assembly, and the numbers are positions in that resource, not editable addresses)";
+
     readonly OutlineOptions options;
     readonly IncludeResolver resolver;
     readonly StringBuilder output = new();
+
+    /// <summary>Assemblies whose path the outline has printed, so each path appears once.</summary>
+    readonly HashSet<string> shownAssemblies = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// An include the outline can expand. <paramref name="Key"/> identifies the workflow for the cycle
+    /// guard, and <paramref name="Load"/> reads it when the depth limit allows.
+    /// </summary>
+    sealed record IncludeTarget(string Key, Func<WorkflowDocument> Load, string Header);
 
     public WorkflowOutline(OutlineOptions? options = null, IncludeResolver? resolver = null)
     {
@@ -134,8 +152,12 @@ public sealed class WorkflowOutline
         {
             var path = NodePath(pathPrefix, node.Index);
             output.Append(' ', indent).Append(path).Append(' ')
-                .Append(DescribeNode(node, rootPath, out var resolvedInclude));
+                .Append(DescribeNode(node, rootPath, out var include, out var note));
             output.AppendLine();
+            if (note != null)
+            {
+                output.Append(' ', indent + Indent).Append('(').Append(note).AppendLine(")");
+            }
 
             if (node.Nested != null)
             {
@@ -149,9 +171,9 @@ public sealed class WorkflowOutline
                     WriteGraph(node.Nested, rootPath, depth + 1, indent + Indent, chain, path);
                 }
             }
-            else if (resolvedInclude != null)
+            else if (include != null)
             {
-                WriteInclude(resolvedInclude, rootPath, depth, indent + Indent, chain);
+                WriteInclude(include, rootPath, depth, indent + Indent, chain);
             }
         }
 
@@ -165,9 +187,9 @@ public sealed class WorkflowOutline
         return pathPrefix.Length == 0 ? text : pathPrefix + "." + text;
     }
 
-    void WriteInclude(string path, string? rootPath, int depth, int indent, HashSet<string> chain)
+    void WriteInclude(IncludeTarget include, string? rootPath, int depth, int indent, HashSet<string> chain)
     {
-        if (!chain.Add(path))
+        if (!chain.Add(include.Key))
         {
             output.Append(' ', indent).AppendLine("(include cycle, not expanded again)");
             return;
@@ -184,7 +206,7 @@ public sealed class WorkflowOutline
             WorkflowDocument included;
             try
             {
-                included = WorkflowDocument.Load(path);
+                included = include.Load();
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or System.Xml.XmlException)
             {
@@ -192,18 +214,20 @@ public sealed class WorkflowOutline
                 return;
             }
 
-            output.Append(' ', indent).AppendLine(ReadOnlyInclude);
+            output.Append(' ', indent).AppendLine(include.Header);
             WriteGraph(included.Root, rootPath, depth + 1, indent, chain, pathPrefix: "");
         }
         finally
         {
-            chain.Remove(path);
+            chain.Remove(include.Key);
         }
     }
 
-    string DescribeNode(WorkflowNode node, string? workflowPath, out string? resolvedInclude)
+    // note is a line to print below the node, used to say why an embedded include was not expanded.
+    string DescribeNode(WorkflowNode node, string? workflowPath, out IncludeTarget? include, out string? note)
     {
-        resolvedInclude = null;
+        include = null;
+        note = null;
         var text = new StringBuilder();
         if (node.IsDisabled)
         {
@@ -232,12 +256,23 @@ public sealed class WorkflowOutline
             text.Append(' ').Append(node.IncludePath);
             if (IncludeResolver.IsEmbedded(node.IncludePath))
             {
-                text.Append("  (embedded, not expanded)");
+                if (options.ResolveIncludes)
+                {
+                    text.Append(DescribeEmbedded(node.IncludePath, workflowPath, out include, out note));
+                }
+                else
+                {
+                    text.Append("  (embedded, not expanded)");
+                }
             }
             else if (options.ResolveIncludes)
             {
-                resolvedInclude = resolver.Resolve(node.IncludePath, workflowPath);
-                text.Append(resolvedInclude != null ? "  -> " + RelativeTo(resolvedInclude, workflowPath) : "  (not found)");
+                var resolved = resolver.Resolve(node.IncludePath, workflowPath);
+                text.Append(resolved != null ? "  -> " + RelativeTo(resolved, workflowPath) : "  (not found)");
+                if (resolved != null)
+                {
+                    include = new IncludeTarget(resolved, () => WorkflowDocument.Load(resolved), ReadOnlyInclude);
+                }
             }
         }
 
@@ -257,6 +292,32 @@ public sealed class WorkflowOutline
     {
         var baseDirectory = workflowPath != null ? Path.GetDirectoryName(workflowPath) : null;
         return baseDirectory != null ? Path.GetRelativePath(baseDirectory, path) : path;
+    }
+
+    /// <summary>
+    /// Describes an embedded include and, when its workflow could be read, sets the include to expand.
+    /// Otherwise the note says why it was not expanded. The first include from an assembly prints the
+    /// assembly's path. Later ones print only its name, because the path is long and the same every time.
+    /// </summary>
+    string DescribeEmbedded(string includePath, string? workflowPath, out IncludeTarget? include, out string? note)
+    {
+        include = null;
+        note = null;
+        var embedded = resolver.ResolveEmbedded(includePath, workflowPath);
+        if (embedded.Xml == null || embedded.AssemblyPath == null)
+        {
+            note = embedded.Problem;
+            return "  (embedded, not expanded)";
+        }
+
+        var xml = embedded.Xml;
+        include = new IncludeTarget(
+            embedded.AssemblyPath + ":" + embedded.ResourceName,
+            () => WorkflowDocument.Parse(xml),
+            ReadOnlyEmbedded);
+        return shownAssemblies.Add(embedded.AssemblyPath)
+            ? "  (embedded in " + embedded.AssemblyName + ": " + embedded.AssemblyPath + ")"
+            : "  (embedded in " + embedded.AssemblyName + ")";
     }
 
     List<string> DescribeProperties(WorkflowNode node)

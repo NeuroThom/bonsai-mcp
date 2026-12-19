@@ -160,6 +160,27 @@ public sealed class IncludeResolverTests : IDisposable
     }
 
     /// <summary>
+    /// The released editor runs on .NET Framework, where the search for an extension stops at a
+    /// colon. The period in the assembly name is therefore not an extension, and the path gains one.
+    /// An editor built for net8.0-windows differs here: it reads past the colon and leaves the path
+    /// unchanged.
+    /// </summary>
+    [Fact]
+    public void EmbeddedPathWithoutAnExtensionGainsOne()
+    {
+        Assert.Equal("Bonsai.Harp:Device.bonsai", IncludeResolver.Normalise("Bonsai.Harp:Device"));
+        Assert.Equal("Bonsai.Harp:Device.bonsai", IncludeResolver.Normalise("Bonsai.Harp:Device.bonsai"));
+        Assert.Equal("Bonsai.Harp:Workflows.Device", IncludeResolver.Normalise("Bonsai.Harp:Workflows.Device"));
+    }
+
+    [Fact]
+    public void TrailingPeriodIsReplacedByTheExtension()
+    {
+        Assert.Equal("Plain.bonsai", IncludeResolver.Normalise("Plain."));
+        Assert.Equal("", IncludeResolver.Normalise(""));
+    }
+
+    /// <summary>
     /// With no top level workflow the base is the process working directory, which is what Bonsai
     /// falls back on as well.
     /// </summary>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A package-like assembly whose only content is workflows embedded as resources, so the tests can
+    expand Assembly:Resource includes against a real assembly file. The SDK names each resource
+    after the root namespace and the folder, as it does for Bonsai packages, so
+    Workflows\Outer.bonsai becomes EmbeddedWorkflowFixture.Workflows.Outer.bonsai
+    and Inner.bonsai becomes EmbeddedWorkflowFixture.Inner.bonsai.
+  -->
+  <PropertyGroup>
+    <Description>Test fixture: an assembly holding embedded workflows.</Description>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="*.bonsai;Workflows\*.bonsai" />
+  </ItemGroup>
+
+</Project>

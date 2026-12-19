@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\BonsaiMcp\BonsaiMcp.csproj" />
     <ProjectReference Include="..\..\src\BonsaiMcp.Cli\BonsaiMcp.Cli.csproj" />
+    <ProjectReference Include="..\EmbeddedWorkflowFixture\EmbeddedWorkflowFixture.csproj" />
   </ItemGroup>
 
   <ItemGroup>
