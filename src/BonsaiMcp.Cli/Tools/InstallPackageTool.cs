@@ -20,7 +20,8 @@ sealed class InstallPackageTool
         + "Packages does: the package and its dependencies are installed and added to Bonsai.config. The "
         + "user confirms in a dialog in the editor that names the package, version and package source. If "
         + "they agree, the editor closes, installs the package and restarts with the workflow reopened, and "
-        + "this conversation carries on in the restarted editor's panel. Use it only after the user has "
+        + "a session running in the editor's own panel carries on in the restarted editor's panel. "
+        + "Use it only after the user has "
         + "agreed to add the package, for example when an operator they want is not in getOperatorCatalogue. "
         + "Omit version for the highest stable version.";
 
@@ -85,14 +86,15 @@ sealed class InstallPackageTool
         }
         catch (BridgeClientException ex) when (ex.Message.Contains("Unknown tool", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ToolException($"the Bonsai editor (pid {editor.Pid}) cannot install packages for Claude, "
-                + $"because its Bonsai or its Claude Code plugin is too old. Nothing was installed. Ask the user "
-                + $"to install {packageId} with {ManagePackages} in the editor");
+            throw new ToolException($"the Bonsai editor (pid {editor.Pid}) cannot install packages through the "
+                + $"live bridge, because its Bonsai or its Claude Code plugin (Bonsai.ClaudeCode) is too old. "
+                + $"Nothing was installed. Ask the user to install {packageId} with {ManagePackages} in the editor");
         }
         catch (BridgeClientException ex)
         {
             throw new ToolException($"could not reach the Bonsai editor (pid {editor.Pid}): {ex.Message}. "
-                + "Nothing was installed. The editor may have closed, or its Claude Code panel may not be loaded");
+                + "Nothing was installed. The editor may have closed, or its editor plugin may not be serving "
+                + "the live bridge");
         }
 
         if (result.IsError)
@@ -137,7 +139,8 @@ sealed class InstallPackageTool
             case PackageInstallContract.Statuses.Restarting:
                 return $"The user agreed. The Bonsai editor (pid {editor.Pid}) is restarting to install {package}{from} "
                     + "and its dependencies, the way the package manager does, and will open the workflow again. "
-                    + "This session ends when the editor closes and continues in the restarted editor's panel. If "
+                    + "A session running in the editor's own panel ends when the editor closes and continues in the "
+                    + "restarted editor's panel. If "
                     + "the user cancels the editor's prompt about unsaved changes, the editor stays open and nothing "
                     + "is installed. After the restart, getOperatorCatalogue lists the new operators. Do not call installPackage again for this package.";
             case PackageInstallContract.Statuses.Declined:
@@ -168,7 +171,7 @@ sealed class InstallPackageTool
 
     static string NoEditor(string packageId)
     {
-        return $"no Bonsai editor with the Claude Code panel is running, so {packageId} cannot be installed from "
+        return $"no Bonsai editor offering the live bridge is running, so {packageId} cannot be installed from "
             + $"here. Nothing was installed. Ask the user to install it in the Bonsai editor with {ManagePackages}, "
             + "and to wait for the editor to restart before its operators are used";
     }

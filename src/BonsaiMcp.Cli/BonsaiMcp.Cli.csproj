@@ -4,12 +4,12 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>bonsai-mcp</AssemblyName>
     <RootNamespace>BonsaiMcp.Cli</RootNamespace>
-    <Description>Claude Code integration for the Bonsai editor: IDE bridge daemon and MCP tool server.</Description>
+    <Description>MCP tool server for the Bonsai visual programming language: workflow outlines, the operator catalogue, operator details, a knowledge base, and live editing through the Bonsai editor plugin. It also includes an optional IDE bridge for Claude Code.</Description>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>bonsai-mcp</ToolCommandName>
     <PackageId>bonsai-mcp</PackageId>
     <Title>bonsai-mcp</Title>
-    <PackageTags>bonsai;claude;claude-code;mcp;dotnet-tool</PackageTags>
+    <PackageTags>bonsai;mcp;mcp-server;model-context-protocol;dotnet-tool</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <RollForward>LatestMajor</RollForward>

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Core library for the Bonsai editor integration with Claude Code: editor detection, workflow outlines, operator catalogue.</Description>
+    <Description>Core library for bonsai-mcp: editor detection, workflow outlines, operator catalogue.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

@@ -150,7 +150,7 @@ sealed class BridgeLocator
     {
         var what = string.IsNullOrEmpty(workflowPath) ? "the workflow" : FullPath(workflowPath!);
         return $"no Bonsai editor is offering the live bridge; open {what} in the Bonsai editor, "
-            + "with its Claude Code panel loaded, and try again";
+            + "with the Claude Code plugin (Bonsai.ClaudeCode) loaded to provide it, and try again";
     }
 
     static string Listing(IReadOnlyList<LiveEditor> candidates)

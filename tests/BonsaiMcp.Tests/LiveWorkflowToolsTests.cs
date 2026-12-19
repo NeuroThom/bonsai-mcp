@@ -293,7 +293,7 @@ public class LiveWorkflowToolsTests : IDisposable
                 "getWorkflow",
                 new { path = @"C:\lab\live.bonsai", source = "editor" }));
             Assert.Contains($"could not reach the Bonsai editor (pid {Environment.ProcessId})", error.Message);
-            Assert.Contains("Claude Code panel", error.Message);
+            Assert.Contains("editor plugin may not be serving the live bridge", error.Message);
         }
         finally
         {
@@ -817,6 +817,6 @@ public class BridgeLocatorTests : IDisposable
 
         var error = Assert.Throws<ToolException>(() => locator.Resolve(@"C:\lab\first.bonsai", null));
         Assert.Contains(@"open C:\lab\first.bonsai in the Bonsai editor", error.Message);
-        Assert.Contains("Claude Code panel", error.Message);
+        Assert.Contains("Claude Code plugin (Bonsai.ClaudeCode)", error.Message);
     }
 }

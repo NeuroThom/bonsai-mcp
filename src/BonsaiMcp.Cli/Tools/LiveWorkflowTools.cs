@@ -219,7 +219,7 @@ sealed class LiveWorkflowTools
         catch (BridgeClientException ex)
         {
             throw new ToolException($"could not reach the Bonsai editor (pid {editor.Pid}): {ex.Message}; "
-                + "the editor may have closed, or its Claude Code panel may not be loaded");
+                + "the editor may have closed, or its editor plugin may not be serving the live bridge");
         }
 
         if (result.IsError)
