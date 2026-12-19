@@ -63,6 +63,33 @@ public class KnowledgeSearchTests
         Assert.Contains("INC8", Ids(query));
     }
 
+    /// <summary>
+    /// Gaps a live demonstration exposed: each is reached by the words a model uses when it is
+    /// about to make the mistake the entry prevents.
+    /// </summary>
+    [Theory]
+    [InlineData("csvwriter inside an include", "INC9")]
+    [InlineData("save data from an include through WorkflowOutput", "INC9")]
+    [InlineData("FindContours LargestBinaryRegion", "RT38")]
+    [InlineData("No method overload found LargestBinaryRegion", "RT38")]
+    [InlineData("track the largest object centroid", "RT38")]
+    [InlineData("getOperator before building", "XML20")]
+    [InlineData("guess operator properties", "XML20")]
+    [InlineData("copy a chain from another workflow", "XML20")]
+    [InlineData("script extension template", "EXT15")]
+    [InlineData("CSharpTransform Process method", "EXT15")]
+    [InlineData("csharp sink template", "EXT16")]
+    [InlineData("externalize a property of an include", "INC10")]
+    [InlineData("ExternalizedMapping", "INC10")]
+    [InlineData("ExternalizedProperties is read only", "INC10")]
+    [InlineData("no-boot include path", "INC11")]
+    [InlineData("CS1056", "EXT1")]
+    [InlineData("error CS1525 Invalid expression term", "EXT1")]
+    public void TheDemonstrationGapsAreFound(string query, string expected)
+    {
+        Assert.Contains(expected, Ids(query));
+    }
+
     [Fact]
     public void AnEntryIdFetchesThatEntryFirst()
     {

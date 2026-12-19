@@ -1,4 +1,4 @@
-bonsai knowledge: 5 of 23 entries matching "csvwriter file path", best first. Narrow the query or raise limit for the rest.
+bonsai knowledge: 5 of 27 entries matching "csvwriter file path", best first. Narrow the query or raise limit for the rest.
 
 RT15 [mapping, timing, sinks, subscription]
 Some properties are read once, at subscribe, and later mappings are ignored silently: Timer's DueTime and Period, the file name of CsvWriter and the other file sinks, and the path of sources such as ReadAllText. An upstream Delay does not help, and an empty literal path fails at subscribe with "path is not of a legal form". Put the sink inside a scope that already holds the value, for example a SelectMany on the value, and map the path in there.
@@ -8,6 +8,10 @@ INC1 [includes, paths, errors]
 Relative include paths resolve against the top level workflow's directory, at every nesting depth, including includes inside included files. Loading is a bare File.OpenRead against the process working directory, which the bootstrapper sets to the opened workflow's folder. There is no search path and the Extensions folder is not probed: the literal path exists, or the build fails with "The specified workflow could not be found".
 source: IncludeWorkflowBuilder.cs:354-359, Program.cs:283-292
 
+INC9 [includes, sinks, logging, extensions]
+Included workflows do computation only: keep CsvWriter and other file sinks out of an Extensions include, emit its results through a WorkflowOutput, and do the saving in the top level workflow that includes it. This is a design convention, not an engine constraint, since Bonsai builds a sink in an include like any other node. It keeps the include reusable and every file name in one place, and it stops two instances of the include from writing to the same file (RT30). A workflow has at most one WorkflowOutput and it must be a terminal node, with no successors, so join several results with Zip or CombineLatest first.
+source: project convention; IncludeWorkflowBuilder.cs:433-434, ExpressionBuilderGraphExtensions.cs:969-981
+
 RT28 [sinks, logging, versions]
 CsvWriter quirks: a nested string member inherits the parent's column name (#2662), so flatten first; nullable members misaligned the header until 2.9.2; there is no nested List<T> expansion (#2242); member less types are degenerate (#2243); output is ASCII only (#2246); and it is intolerant of a missing or changed file name (#2247).
 source: issues #2662, #2242, #2243, #2246, #2247
@@ -15,7 +19,3 @@ source: issues #2662, #2242, #2243, #2246, #2247
 RT30 [sinks, logging]
 Two shapes lose data silently: a CsvWriter with Overwrite true and no Suffix inside a per trial SelectMany keeps only the last trial, and two writers pointed at one file name fight over it. Give per trial writers a suffix, or build the file name from the trial.
 source: community discussion #2672
-
-INC3 [includes, paths]
-Path forms: an extensionless path gets .bonsai appended, and a non rooted path containing a colon is an embedded resource written Assembly:Rest.Of.Name, where the colon becomes a dot in the manifest name and an empty assembly part throws. The editor writes backslash relative paths for files under the project folder and absolute paths otherwise, and paths are not normalized across platforms (#1741).
-source: IncludeWorkflowBuilder.cs:300-351, PathConvert.cs:21-33; issue #1741

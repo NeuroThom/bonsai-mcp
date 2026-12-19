@@ -8,21 +8,23 @@ Label="Source1" /> indexes them zero based, so inserting or removing a node shif
 and every edge that names one.
 
 Addressing. A node is its zero based index, and a node inside a nested workflow is the dotted path of
-indices, for example 2.1.0. The outline, the editor and editWorkflow all use that address.
+indices, for example 2.1.0, as the outline, the editor and editWorkflow use it.
+
+Building. Call getOperator for every operator before writing it, not only unfamiliar ones. Workflows
+already in the folder are examples to check, not to copy.
 
 Namespaces. A type binds through its xsi:type prefix, mapped on the root to
-clr-namespace:<Namespace>;assembly=<Assembly>. The prefix is only a label, the URI is what binds, and
-a missing declaration gives a silent placeholder node rather than an error. Call getOperator for the
-exact declaration and XML. A [Combinator] class is written <Expression xsi:type="Combinator">
-<Combinator xsi:type="rx:Timer" />; an ExpressionBuilder subclass is the Expression element itself.
+clr-namespace:<Namespace>;assembly=<Assembly>. The prefix is only a label, the URI binds, and a
+missing declaration gives a silent placeholder node, not an error.
 
 Script extensions. Extensions/*.cs compile with a C# 5 compiler in every release up to 2.9.3: no
 string interpolation, no ?., no nameof, no out var, no expression bodied members, no pattern
 matching. Errors go to stderr only and the node becomes a placeholder.
 
-Includes. IncludeWorkflow paths resolve against the top level workflow's folder at every depth, with
-no search path. Never open an included file on its own to check it. For repeated sections, offer to
-save one copy with saveAsWorkflow and include it in place of the others, only once the user agrees.
+Includes. IncludeWorkflow paths resolve against the top level workflow's folder at every depth. Never
+open an included file on its own to check it. An include only computes: it emits through
+WorkflowOutput and the top level workflow saves, so no CsvWriter inside it. For repeated sections,
+offer saveAsWorkflow on one copy and include it in place of the others, only once the user agrees.
 
 Scope. GroupWorkflow and IncludeWorkflow do not scope subjects. Defer, SelectMany and
 CreateObservable do.
