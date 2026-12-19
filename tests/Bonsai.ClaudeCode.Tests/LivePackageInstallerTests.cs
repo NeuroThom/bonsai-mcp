@@ -116,6 +116,44 @@ namespace Bonsai.ClaudeCode.Tests
         }
 
         [Fact]
+        public void AnAgreedInstallIsNotedForTheRestart()
+        {
+            string notedId = null, notedVersion = null;
+            var service = new FakeInstallService { Found = Audio, Agree = true };
+            var installer = new LivePackageInstaller(service, action => action(), (id, version) =>
+            {
+                notedId = id;
+                notedVersion = version;
+            });
+
+            Install(installer, @"{""packageId"":""bonsai.audio""}");
+
+            // the package as the package source spells it, which is what the editor installs
+            Assert.Equal("Bonsai.Audio", notedId);
+            Assert.Equal("2.9.0", notedVersion);
+        }
+
+        [Fact]
+        public void ADeclinedOrRefusedInstallIsNotNoted()
+        {
+            var noted = 0;
+            Action<string, string> note = (id, version) => noted++;
+
+            Install(new LivePackageInstaller(new FakeInstallService { Found = Audio, Agree = false }, action => action(), note),
+                @"{""packageId"":""Bonsai.Audio""}");
+            Install(new LivePackageInstaller(new FakeInstallService { Found = Audio, Agree = true, IsInstallPending = true }, action => action(), note),
+                @"{""packageId"":""Bonsai.Audio""}");
+            Assert.Throws<ToolException>(() => Install(
+                new LivePackageInstaller(
+                    new FakeInstallService { Found = Audio, RequestError = new InvalidOperationException("closing") },
+                    action => action(),
+                    note),
+                @"{""packageId"":""Bonsai.Audio""}"));
+
+            Assert.Equal(0, noted);
+        }
+
+        [Fact]
         public void ADeclinedInstallAnswersDeclined()
         {
             var service = new FakeInstallService { Found = Audio, Agree = false };

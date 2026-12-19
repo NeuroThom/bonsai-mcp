@@ -127,6 +127,20 @@ namespace Bonsai.ClaudeCode
         /// </param>
         public void StartSession(string resumeSessionId)
         {
+            StartSession(resumeSessionId, null);
+        }
+
+        /// <summary>
+        /// Starts a Claude Code session as <see cref="StartSession(string)"/> does, with a first
+        /// message which Claude Code sends as soon as the session starts.
+        /// </summary>
+        /// <param name="resumeSessionId">The id of a conversation to resume, or <see langword="null"/>.</param>
+        /// <param name="initialPrompt">
+        /// The first message of the session, such as the news that a package install has finished,
+        /// or <see langword="null"/> to wait for the user.
+        /// </param>
+        public void StartSession(string resumeSessionId, string initialPrompt)
+        {
             var claudePath = ClaudeLocator.FindClaude();
             if (claudePath == null)
             {
@@ -158,8 +172,9 @@ namespace Bonsai.ClaudeCode
             var workingDirectory = SessionDirectory.Resolve();
             var resume = !string.IsNullOrEmpty(resumeSessionId);
             var id = resume ? resumeSessionId : SessionRestart.NewSessionId();
-            var arguments = ClaudeSessionOptions.WithSession(
-                ClaudeSessionOptions.BuildArguments(workingDirectory), id, resume);
+            var arguments = ClaudeSessionOptions.WithPrompt(
+                ClaudeSessionOptions.WithSession(ClaudeSessionOptions.BuildArguments(workingDirectory), id, resume),
+                initialPrompt);
             terminal.StartProcess(claudePath, arguments, workingDirectory, environment);
             sessionActive = true;
             sessionId = id;

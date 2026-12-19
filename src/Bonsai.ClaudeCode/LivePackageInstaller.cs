@@ -36,13 +36,20 @@ namespace Bonsai.ClaudeCode
 
         readonly IPackageInstallService service;
         readonly Func<Func<bool>, bool> invokeOnEditor;
+        readonly Action<string, string> installAgreed;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LivePackageInstaller"/> class which shows its
         /// dialog on the thread of the specified editor window.
         /// </summary>
-        public LivePackageInstaller(IPackageInstallService service, Control editorForm)
-            : this(service, action => InvokeOnEditor(editorForm, action))
+        /// <param name="service">The package install service of the editor.</param>
+        /// <param name="editorForm">The editor window.</param>
+        /// <param name="installAgreed">
+        /// Receives the id and the version of a package the user agreed to install, on the editor
+        /// thread and before the editor closes, or <see langword="null"/>.
+        /// </param>
+        public LivePackageInstaller(IPackageInstallService service, Control editorForm, Action<string, string> installAgreed)
+            : this(service, action => InvokeOnEditor(editorForm, action), installAgreed)
         {
             if (editorForm == null)
             {
@@ -54,10 +61,14 @@ namespace Bonsai.ClaudeCode
         /// Initializes a new instance of the <see cref="LivePackageInstaller"/> class with the
         /// function which runs the confirmation on the editor thread.
         /// </summary>
-        internal LivePackageInstaller(IPackageInstallService service, Func<Func<bool>, bool> invokeOnEditor)
+        internal LivePackageInstaller(
+            IPackageInstallService service,
+            Func<Func<bool>, bool> invokeOnEditor,
+            Action<string, string> installAgreed = null)
         {
             this.service = service ?? throw new ArgumentNullException(nameof(service));
             this.invokeOnEditor = invokeOnEditor ?? throw new ArgumentNullException(nameof(invokeOnEditor));
+            this.installAgreed = installAgreed;
         }
 
         /// <summary>Creates the tool definition served on the live route.</summary>
@@ -161,7 +172,15 @@ namespace Bonsai.ClaudeCode
                             return false;
                         }
 
-                        return service.RequestInstall(package);
+                        // Noted here, on the editor thread, because the editor closes a moment
+                        // after the user agrees and the note must be in place by then.
+                        var accepted = service.RequestInstall(package);
+                        if (accepted && installAgreed != null)
+                        {
+                            installAgreed(package.Id, package.Version);
+                        }
+
+                        return accepted;
                     });
                 }
                 catch (InvalidOperationException ex)

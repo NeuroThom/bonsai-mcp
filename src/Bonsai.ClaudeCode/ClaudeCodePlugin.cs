@@ -229,7 +229,8 @@ namespace Bonsai.ClaudeCode
                 return;
             }
 
-            liveWorkflowTools = new LivePackageInstaller(installService, editorForm).AddTo(liveWorkflowTools);
+            liveWorkflowTools = new LivePackageInstaller(installService, editorForm, restartCapture.OnInstallAgreed)
+                .AddTo(liveWorkflowTools);
         }
 
         /// <summary>
@@ -365,7 +366,9 @@ namespace Bonsai.ClaudeCode
 
             if (!view.IsSessionActive)
             {
-                view.StartSession(TakeRestartSession());
+                string carryOnPrompt;
+                var resumeSessionId = TakeRestartSession(out carryOnPrompt);
+                view.StartSession(resumeSessionId, carryOnPrompt);
             }
 
             if (showToolWindow != null)
@@ -392,12 +395,20 @@ namespace Bonsai.ClaudeCode
         /// record is used up here, so every later session, the New session button included, is
         /// a fresh conversation.
         /// </summary>
-        static string TakeRestartSession()
+        /// <param name="carryOnPrompt">
+        /// The first message of the resumed conversation when the editor restarted to install a
+        /// package, which tells Claude Code how the install went, or null.
+        /// </param>
+        static string TakeRestartSession(out string carryOnPrompt)
         {
             var folder = SessionDirectory.Resolve();
             var now = DateTime.UtcNow;
             var record = SessionRestart.Take(SessionRestart.RecordFolder, folder, now);
-            return SessionRestart.Decide(record, folder, now, SessionRestart.TranscriptExists);
+            var sessionId = SessionRestart.Decide(record, folder, now, SessionRestart.TranscriptExists);
+            carryOnPrompt = sessionId != null
+                ? SessionRestart.CarryOnPrompt(record, SessionRestart.ConfigurationPath)
+                : null;
+            return sessionId;
         }
 
         void editorForm_FormClosing(object sender, FormClosingEventArgs e)

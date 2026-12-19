@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Bonsai.ClaudeCode
 {
@@ -17,8 +18,9 @@ namespace Bonsai.ClaudeCode
     /// editor, and all of it is paid for in tokens on every request. The panel therefore starts
     /// its session with a tool server configuration of its own and keeps Claude Code from reading
     /// any other, and appends the Bonsai primer to the system prompt so the session starts
-    /// knowing how a workflow file is shaped. Set the <c>BONSAI_CLAUDE_FULL_ENVIRONMENT</c>
-    /// environment variable to get the ordinary session back.
+    /// knowing how a workflow file is shaped. The Bonsai tool server is marked to load its tools
+    /// when the session starts, rather than leaving them behind tool search. Set the
+    /// <c>BONSAI_CLAUDE_FULL_ENVIRONMENT</c> environment variable to get the ordinary session back.
     /// </remarks>
     static class ClaudeSessionOptions
     {
@@ -62,7 +64,8 @@ namespace Bonsai.ClaudeCode
             "Agent,ListAgents,SendMessage,TaskStop,Monitor," +
             // asking the user, planning with them, and the skills they invoke
             "AskUserQuestion,EnterPlanMode,ExitPlanMode,Skill," +
-            // loading the schema of a deferred tool before it is called
+            // loading the schema of a deferred tool before it is called. The Bonsai tools load up
+            // front, but several built-in tools and the tools of the IDE bridge are still deferred
             "ToolSearch," +
             // git worktrees, scheduled agents and ending an unattended session
             "EnterWorktree,ExitWorktree,CronCreate,CronDelete,CronList,EndConversation," +
@@ -73,6 +76,7 @@ namespace Bonsai.ClaudeCode
         const string SessionFolderName = "Session";
         const string McpConfigFileName = "mcp.json";
         const string PrimerFileName = "bonsai-primer.md";
+        const string AlwaysLoadProperty = "alwaysLoad";
 
         static string primer;
 
@@ -129,16 +133,7 @@ namespace Bonsai.ClaudeCode
 
             try
             {
-                var folder = SessionFolder();
-                Directory.CreateDirectory(folder);
-                var mcpConfig = Path.Combine(folder, McpConfigFileName);
-                File.WriteAllText(
-                    mcpConfig,
-                    BonsaiMcpRegistration.BuildConfiguration(BonsaiMcpRegistration.Find(workingDirectory)),
-                    new UTF8Encoding(false));
-                var primerPath = Path.Combine(folder, PrimerFileName);
-                File.WriteAllText(primerPath, Primer, new UTF8Encoding(false));
-                return BuildArguments(mcpConfig, primerPath);
+                return WriteSessionFiles(SessionFolder(), BonsaiMcpRegistration.Find(workingDirectory));
             }
             catch (IOException ex)
             {
@@ -150,6 +145,45 @@ namespace Bonsai.ClaudeCode
             }
 
             return IdeArgument;
+        }
+
+        /// <summary>
+        /// Writes the tool server configuration and the primer to the specified folder, and
+        /// returns the command line which points at them.
+        /// </summary>
+        /// <param name="folder">The folder to write the two files to.</param>
+        /// <param name="server">The definition of the Bonsai tool server, or null if it is registered nowhere.</param>
+        internal static string WriteSessionFiles(string folder, JsonNode server)
+        {
+            Directory.CreateDirectory(folder);
+            var mcpConfig = Path.Combine(folder, McpConfigFileName);
+            File.WriteAllText(
+                mcpConfig,
+                BonsaiMcpRegistration.BuildConfiguration(LoadUpFront(server)),
+                new UTF8Encoding(false));
+            var primerPath = Path.Combine(folder, PrimerFileName);
+            File.WriteAllText(primerPath, Primer, new UTF8Encoding(false));
+            return BuildArguments(mcpConfig, primerPath);
+        }
+
+        /// <summary>
+        /// Marks the Bonsai tool server to load its tools when the session starts. Claude Code
+        /// otherwise defers the tools of every tool server behind tool search, and the first
+        /// request of a conversation is spent fetching them. The mark is the <c>alwaysLoad</c>
+        /// field of the server definition, which affects this one server and nothing else. A
+        /// definition which already sets the field keeps the value the user gave it.
+        /// </summary>
+        /// <param name="server">The server definition, or null.</param>
+        /// <returns>The same definition, marked when it is an object.</returns>
+        internal static JsonNode LoadUpFront(JsonNode server)
+        {
+            var definition = server as JsonObject;
+            if (definition != null && !definition.ContainsKey(AlwaysLoadProperty))
+            {
+                definition[AlwaysLoadProperty] = true;
+            }
+
+            return server;
         }
 
         /// <summary>
@@ -195,6 +229,58 @@ namespace Bonsai.ClaudeCode
             return arguments.StartsWith(IdeArgument, StringComparison.Ordinal)
                 ? IdeArgument + " " + session + arguments.Substring(IdeArgument.Length)
                 : session + " " + arguments;
+        }
+
+        /// <summary>
+        /// Adds a first message to a command line, which Claude Code sends as soon as the session
+        /// starts. The message is the last argument and the only one without an option name, and
+        /// every command line this class builds ends with an option which takes exactly one value
+        /// or none, so the message is never read as one more item of a list.
+        /// </summary>
+        /// <param name="arguments">The command line built by <see cref="WithSession"/>.</param>
+        /// <param name="prompt">The message, or null to leave the line as it is.</param>
+        public static string WithPrompt(string arguments, string prompt)
+        {
+            if (string.IsNullOrEmpty(prompt))
+            {
+                return arguments;
+            }
+
+            var quoted = QuoteArgument(prompt);
+            return string.IsNullOrEmpty(arguments) ? quoted : arguments + " " + quoted;
+        }
+
+        /// <summary>
+        /// Quotes one argument for the Windows command line, so that the program receives it as
+        /// one argument exactly as written. A quote inside the text is escaped with a backslash,
+        /// and so is every backslash which comes right before a quote, the closing one included.
+        /// </summary>
+        /// <param name="text">The argument to quote.</param>
+        internal static string QuoteArgument(string text)
+        {
+            var quoted = new StringBuilder("\"");
+            var backslashes = 0;
+            foreach (var character in text)
+            {
+                if (character == '\\')
+                {
+                    backslashes++;
+                    continue;
+                }
+
+                if (character == '"')
+                {
+                    quoted.Append('\\', backslashes * 2 + 1);
+                }
+                else quoted.Append('\\', backslashes);
+
+                backslashes = 0;
+                quoted.Append(character);
+            }
+
+            quoted.Append('\\', backslashes * 2);
+            quoted.Append('"');
+            return quoted.ToString();
         }
 
         /// <summary>
