@@ -81,6 +81,12 @@ static class ServeCommand
             return 1;
         }
 
+        // Locks left by a Bonsai editor or bridge that was killed would show Claude Code a dead entry.
+        foreach (var stale in IdeLockFile.DeleteStaleLocks(settings.LockDirectory))
+        {
+            Log($"deleted stale lock {stale}");
+        }
+
         using var notifier = new IdeNotifier(monitor, host, server);
         using var stopped = new CancellationTokenSource();
 

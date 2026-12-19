@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using BonsaiMcp.Bridge.Ide;
 using BonsaiMcp.Bridge.Mcp;
+using BonsaiMcp.Cli.Hosting;
 using BonsaiMcp.Cli.Ide;
 using BonsaiMcp.Editors;
 
@@ -346,5 +347,131 @@ public class IdeLockFileTests
                 Directory.Delete(directory, recursive: true);
             }
         }
+    }
+
+    // Stand in pids for the sweep. The process lookup is injected, so none of them has to exist.
+    const int DeadPid = 1001;
+    const int EditorPid = 1002;
+    const int RecycledPid = 1003;
+    const int BridgePid = 1004;
+    const int ForeignDeadPid = 1005;
+
+    static string? FakeProcessName(int pid) => pid switch
+    {
+        EditorPid => "Bonsai",
+        RecycledPid => "notepad",
+        BridgePid => "bonsai-mcp",
+        _ => null,
+    };
+
+    /// <summary>
+    /// One lock of every kind the sweep must tell apart, in a scratch directory that stands in for
+    /// the Claude Code ide folder.
+    /// </summary>
+    sealed class StaleLockDirectory : IDisposable
+    {
+        public readonly string Directory = Path.Combine(Path.GetTempPath(), "bonsai-mcp-tests", Path.GetRandomFileName());
+
+        public StaleLockDirectory()
+        {
+            new IdeLockFile(Directory, 46001, pid: DeadPid).Write([]);
+            new IdeLockFile(Directory, 46002, pid: EditorPid).Write([]);
+            new IdeLockFile(Directory, 46003, pid: RecycledPid).Write([]);
+            new IdeLockFile(Directory, 46004, pid: BridgePid).Write([]);
+
+            // Our own lock, which the lookup reports as dead, so only the pid check keeps it.
+            new IdeLockFile(Directory, 46006).Write([]);
+
+            File.WriteAllText(Lock(46005), ForeignLock);
+            File.WriteAllText(Lock(46007), "{not json");
+            File.WriteAllText(Lock(46008), "{\"ideName\":\"Bonsai\"}");
+        }
+
+        public static string ForeignLock => "{\"pid\":" + ForeignDeadPid + ",\"ideName\":\"Visual Studio Code\",\"transport\":\"ws\"}";
+
+        public string Lock(int port) => Path.Combine(Directory, port + ".lock");
+
+        public void Dispose()
+        {
+            if (System.IO.Directory.Exists(Directory))
+            {
+                System.IO.Directory.Delete(Directory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void DeleteStaleLocksDeletesOnlyBonsaiLocksWhoseOwnerIsGone()
+    {
+        using var locks = new StaleLockDirectory();
+
+        var deleted = IdeLockFile.DeleteStaleLocks(locks.Directory, FakeProcessName);
+
+        Assert.Equal([locks.Lock(46001), locks.Lock(46003)], deleted.OrderBy(path => path));
+        Assert.False(File.Exists(locks.Lock(46001)), "a Bonsai lock whose pid is dead is deleted");
+        Assert.False(File.Exists(locks.Lock(46003)), "a Bonsai lock whose pid was recycled is deleted");
+        Assert.True(File.Exists(locks.Lock(46002)), "a lock owned by a live editor is kept");
+        Assert.True(File.Exists(locks.Lock(46004)), "a lock owned by a live bridge is kept");
+        Assert.True(File.Exists(locks.Lock(46006)), "the lock of this process is kept");
+
+        // Other IDEs share the folder: their locks are left byte for byte, even with a dead pid.
+        Assert.Equal(StaleLockDirectory.ForeignLock, File.ReadAllText(locks.Lock(46005)));
+        Assert.Equal("{not json", File.ReadAllText(locks.Lock(46007)));
+        Assert.Equal("{\"ideName\":\"Bonsai\"}", File.ReadAllText(locks.Lock(46008)));
+    }
+
+    [Fact]
+    public void DeleteStaleLocksKeepsABridgeRunningUnderTheDotnetHost()
+    {
+        // The sweeper here is the test host, so like an editor sweeping as Bonsai, only the dotnet
+        // owner name can keep this lock, not a match with the sweeper's own name.
+        using var current = System.Diagnostics.Process.GetCurrentProcess();
+        Assert.NotEqual("dotnet", current.ProcessName, StringComparer.OrdinalIgnoreCase);
+
+        using var locks = new StaleLockDirectory();
+        const int DotnetPid = 1006;
+        var hosted = new IdeLockFile(locks.Directory, 46009, pid: DotnetPid);
+        hosted.Write([]);
+
+        var deleted = IdeLockFile.DeleteStaleLocks(locks.Directory, pid => pid == DotnetPid ? "dotnet" : FakeProcessName(pid));
+
+        Assert.DoesNotContain(hosted.Path, deleted);
+        Assert.True(File.Exists(hosted.Path), "a lock owned by a bridge under the dotnet host is kept");
+    }
+
+    [Fact]
+    public void FindStaleLocksListsWithoutDeletingAndToleratesAMissingDirectory()
+    {
+        using var locks = new StaleLockDirectory();
+
+        var stale = IdeLockFile.FindStaleLocks(locks.Directory, FakeProcessName);
+
+        Assert.Equal([locks.Lock(46001), locks.Lock(46003)], stale.OrderBy(path => path));
+        Assert.True(File.Exists(locks.Lock(46001)));
+        Assert.True(File.Exists(locks.Lock(46003)));
+
+        var missing = Path.Combine(locks.Directory, "missing");
+        Assert.Empty(IdeLockFile.FindStaleLocks(missing, FakeProcessName));
+        Assert.Empty(IdeLockFile.DeleteStaleLocks(missing, FakeProcessName));
+    }
+
+    [Fact]
+    public void DoctorReportsStaleLocksAndLeavesThemInPlace()
+    {
+        using var locks = new StaleLockDirectory();
+
+        var output = new StringWriter();
+        DoctorCommand.ReportStaleLocks(locks.Directory, output, FakeProcessName);
+
+        var text = output.ToString();
+        Assert.Contains("stale locks      2  (left by a Bonsai editor or bridge that was killed", text);
+        Assert.Contains($"  {locks.Lock(46001)}", text);
+        Assert.Contains($"  {locks.Lock(46003)}", text);
+        Assert.DoesNotContain(locks.Lock(46005), text);
+        Assert.True(File.Exists(locks.Lock(46001)));
+
+        var clean = new StringWriter();
+        DoctorCommand.ReportStaleLocks(Path.Combine(locks.Directory, "missing"), clean, FakeProcessName);
+        Assert.Equal("stale locks      0" + Environment.NewLine, clean.ToString());
     }
 }

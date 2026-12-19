@@ -33,6 +33,7 @@ Run `bonsai-mcp doctor` to check the environment:
 
 ```text
 lock directory   C:\Users\<user>\.claude\ide  exists
+stale locks      0
 ide port         35701  free
 bonsai.exe       C:\Users\<user>\AppData\Local\Bonsai\Bonsai.exe  found
 editors          0 running
@@ -157,6 +158,8 @@ bonsai-mcp serve --detach   # background process
 
 On start, the bridge listens for WebSocket connections on `127.0.0.1:35701` and writes a lock file named `35701.lock` in the `ide` folder of the Claude Code configuration directory (`%USERPROFILE%\.claude\ide`, or `%CLAUDE_CONFIG_DIR%\ide` when that variable is set). The lock file announces an IDE named `Bonsai`, the workspace folders it covers, and an authentication token which every connection must present. The workspace folders are, for each open editor, the git root of its workflow, else the project root, else the workflow directory. The lock file is rewritten when editors open and close, and deleted when the bridge exits.
 
+A bridge or editor that is killed, or crashes, cannot delete its lock file, and Claude Code would keep offering the dead `Bonsai` entry in `/ide`. Before it writes its own lock file, the bridge therefore deletes every lock file in that folder which announces an IDE named `Bonsai` and whose process has gone: the recorded process id is no longer running, or now belongs to a program that is not a Bonsai editor, `bonsai-mcp` or the `dotnet` host. The editor plugin does the same when it starts. Lock files of other IDEs, such as VS Code, share the folder and are never touched, and neither is a file that cannot be read.
+
 ### Connecting from Claude Code
 
 From a Claude Code session, type `/ide` and select `Bonsai`, or start the session with `claude --ide`. To connect automatically without `/ide`, set these two environment variables in the shell you start `claude` from, for example in PowerShell:
@@ -182,7 +185,7 @@ The `serve` bridge cannot see inside the editor, so it always reports an empty s
 | `bonsai-mcp open <file.bonsai> [--no-focus] [--bonsai-exe path]` | Focuses the editor that has the file open, or launches the project's Bonsai environment, as `openFile` does. |
 | `bonsai-mcp stdio [--verbose]` | The MCP tool server which Claude Code starts. |
 | `bonsai-mcp serve [--port n] [--workspace dir] [--verbose] [--detach]` | The IDE bridge. `--workspace` adds a workspace folder to the lock file and can be repeated. |
-| `bonsai-mcp doctor` | Reports the lock directory, the bridge port, the global Bonsai installation and the running editors. |
+| `bonsai-mcp doctor` | Reports the lock directory and any stale `Bonsai` lock files in it, the bridge port, the global Bonsai installation and the running editors. It only reads, so stale lock files are listed, not deleted. |
 
 The bridge port defaults to `35701` and can be changed with `--port` or the `BONSAI_MCP_PORT` environment variable. If you change it, change `CLAUDE_CODE_SSE_PORT` to match.
 
@@ -203,7 +206,7 @@ Check that `bonsai-mcp doctor` runs from a plain terminal, which confirms the to
 Check that `bonsai-mcp serve` is running and that `bonsai-mcp doctor` reports the lock directory Claude Code uses. If `CLAUDE_CONFIG_DIR` is set for Claude Code, it must also be set for the bridge. Claude Code offers an IDE only when the session's working directory is inside one of the workspace folders in the lock file, so start `claude` inside the project folder, or add the folder with `--workspace`.
 
 **`bonsai-mcp serve` exits with "cannot listen on 127.0.0.1:35701".**
-Another process, usually a bridge that is already running, holds the port. Stop it, or choose another port with `--port` and update `CLAUDE_CODE_SSE_PORT`. If a previous bridge was killed without cleaning up, its lock file is stale; the next `bonsai-mcp serve` on the same port overwrites it.
+Another process, usually a bridge that is already running, holds the port. Stop it, or choose another port with `--port` and update `CLAUDE_CODE_SSE_PORT`. If a previous bridge was killed without cleaning up, its lock file is stale; the next `bonsai-mcp serve` deletes it, and `bonsai-mcp doctor` lists it until then.
 
 **`claude -p` never connects to the editor.**
 Print mode never attempts an IDE connection, with or without `--ide` and the environment variables. The automatic connection and the workflow context are available only in interactive sessions. The `mcp__bonsai__` tools work in both.
