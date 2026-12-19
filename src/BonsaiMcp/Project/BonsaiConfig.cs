@@ -40,8 +40,12 @@ public sealed class BonsaiConfig
     /// <summary>Directory containing the config file (the <c>.bonsai</c> folder); relative locations resolve against it.</summary>
     public string Root { get; }
 
-    /// <summary>The project directory: parent of the <c>.bonsai</c> folder.</summary>
-    public string ProjectRoot => System.IO.Path.GetDirectoryName(Root) ?? Root;
+    /// <summary>
+    /// The project directory: parent of the <c>.bonsai</c> folder. A config outside a <c>.bonsai</c>
+    /// folder belongs to a global install, which keeps it beside its own executable, so the project
+    /// directory is then the folder of the config itself.
+    /// </summary>
+    public string ProjectRoot => ProjectRootOf(Path);
 
     public IReadOnlyList<PackageRef> Packages { get; }
 
@@ -49,6 +53,15 @@ public sealed class BonsaiConfig
     public IReadOnlyList<string> AssemblyReferences { get; }
 
     public IReadOnlyList<AssemblyLocation> AssemblyLocations { get; }
+
+    /// <summary>The project directory of the config file at <paramref name="configPath"/>, as <see cref="ProjectRoot"/> gives it.</summary>
+    public static string ProjectRootOf(string configPath)
+    {
+        var root = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(configPath))!;
+        return System.IO.Path.GetFileName(root).Equals(EnvironmentFolder, StringComparison.OrdinalIgnoreCase)
+            ? System.IO.Path.GetDirectoryName(root) ?? root
+            : root;
+    }
 
     public static BonsaiConfig Load(string path)
     {

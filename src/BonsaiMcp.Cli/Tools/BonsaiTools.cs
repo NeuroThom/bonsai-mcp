@@ -24,6 +24,7 @@ sealed class BonsaiTools
     readonly CatalogueCache cache = new();
     readonly LiveWorkflowTools live;
     readonly InstallPackageTool install;
+    readonly BridgeLocator locator;
 
     /// <summary>
     /// <paramref name="snapshot"/> supplies the current editors; pass <see cref="EditorMonitor.Refresh"/>
@@ -34,7 +35,7 @@ sealed class BonsaiTools
     public BonsaiTools(Func<IReadOnlyList<EditorInfo>>? snapshot = null, BridgeLocator? bridges = null)
     {
         this.snapshot = snapshot ?? EditorDetector.Snapshot;
-        var locator = bridges ?? new BridgeLocator(this.snapshot);
+        locator = bridges ?? new BridgeLocator(this.snapshot);
         live = new LiveWorkflowTools(locator);
         install = new InstallPackageTool(locator);
     }
@@ -83,7 +84,7 @@ sealed class BonsaiTools
                 + "scan of a project takes a few seconds; later calls hit a cache.",
             InputSchemaJson = """
                 {"type":"object","properties":{
-                  "projectDir":{"type":"string","description":"Project directory (with .bonsai/Bonsai.config at or above it). Defaults to the active editor's project, else the current directory."},
+                  "projectDir":{"type":"string","description":"Project directory (with .bonsai/Bonsai.config at or above it). Defaults to the active editor's project, else the current directory. Outside any project, the environment the running Bonsai editor was started from is used."},
                   "workflowPath":{"type":"string","description":"A workflow whose project to scan; alternative to projectDir."},
                   "filter":{"type":"string","description":"Case-insensitive substring match on operator name, namespace and summary."},
                   "namespace":{"type":"string","description":"Only namespaces containing this text."},
@@ -102,7 +103,7 @@ sealed class BonsaiTools
             InputSchemaJson = """
                 {"type":"object","required":["name"],"properties":{
                   "name":{"type":"string","description":"Operator name, xsi:type name or full type name (case-insensitive)."},
-                  "projectDir":{"type":"string","description":"Project directory. Defaults to the active editor's project, else the current directory."},
+                  "projectDir":{"type":"string","description":"Project directory. Defaults to the active editor's project, else the current directory. Outside any project, the environment the running Bonsai editor was started from is used."},
                   "workflowPath":{"type":"string","description":"A workflow whose project to search; alternative to projectDir."}
                 },"additionalProperties":false}
                 """,
@@ -203,19 +204,20 @@ sealed class BonsaiTools
 
     string GetOperatorCatalogue(JsonElement? args)
     {
-        var catalogue = LoadCatalogue(args);
-        return CatalogueFormatter.FormatList(
+        var (catalogue, note) = LoadCatalogue(args);
+        var list = CatalogueFormatter.FormatList(
             catalogue,
             GetString(args, "filter"),
             GetString(args, "namespace"),
             GetString(args, "category"));
+        return note == null ? list : note + Environment.NewLine + list;
     }
 
     string GetOperator(JsonElement? args)
     {
         var name = GetString(args, "name")
             ?? throw new ToolException("getOperator needs a name");
-        var catalogue = LoadCatalogue(args);
+        var (catalogue, note) = LoadCatalogue(args);
         var matches = catalogue.Operators
             .Where(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
                 || o.XmlName.Equals(name, StringComparison.OrdinalIgnoreCase)
@@ -234,19 +236,57 @@ sealed class BonsaiTools
                 : $"no operator named '{name}' in {catalogue.ProjectRoot}; close matches: {string.Join(", ", near)}");
         }
 
-        return string.Join("\n", matches.Select(CatalogueFormatter.FormatOperator));
+        var detail = string.Join("\n", matches.Select(CatalogueFormatter.FormatOperator));
+        return note == null ? detail : note + Environment.NewLine + detail;
     }
 
-    Catalogue.Catalogue LoadCatalogue(JsonElement? args)
+    /// <summary>
+    /// The catalogue of the project at or above the target, else of the environment a running editor
+    /// was started from. The note is one line naming that environment when the fallback applied, and
+    /// null otherwise.
+    /// </summary>
+    (Catalogue.Catalogue Catalogue, string? Note) LoadCatalogue(JsonElement? args)
     {
         var target = GetString(args, "projectDir")
             ?? GetString(args, "workflowPath")
             ?? ActiveProjectAnchor()
             ?? Environment.CurrentDirectory;
-        var config = BonsaiConfig.Find(target)
-            ?? throw new ToolException($"no .bonsai/Bonsai.config found at or above '{target}'; "
-                + "pass projectDir pointing into a Bonsai project");
-        return cache.GetOrScan(config, GetBool(args, "refresh") ?? false);
+        var config = BonsaiConfig.Find(target);
+        string? note = null;
+        if (config == null)
+        {
+            var environment = FindEditorEnvironment(target);
+            config = environment.Config;
+            note = $"using the environment of the running Bonsai editor (pid {environment.Editor.Pid}): "
+                + $"{config.ProjectRoot}, because '{target}' is not inside a Bonsai project";
+        }
+
+        return (cache.GetOrScan(config, GetBool(args, "refresh") ?? false), note);
+    }
+
+    /// <summary>
+    /// The environment of a running editor, for a target outside any project, such as the folder of
+    /// an editor whose workflow has never been saved. The editor the live bridge would call is
+    /// preferred, because its workflow is the one being worked on.
+    /// </summary>
+    EditorEnvironment FindEditorEnvironment(string target)
+    {
+        var missing = $"no .bonsai/Bonsai.config found at or above '{target}'";
+        const string advice = "; pass projectDir pointing into a Bonsai project";
+        var editors = snapshot();
+        if (editors.Count == 0)
+        {
+            throw new ToolException(missing + advice);
+        }
+
+        try
+        {
+            return EditorEnvironment.Choose(editors, locator.Find(null, null)?.Pid);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new ToolException(missing + ", and " + ex.Message + advice);
+        }
     }
 
     /// <summary>The active editor's workflow, else the only open workflow, else a clear error.</summary>
