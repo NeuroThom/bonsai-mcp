@@ -151,5 +151,6 @@ dotnet test bonsai-mcp.ci.slnf
 - [bonsai-mcp](docs/articles/bonsai-mcp.md): the tool server, the IDE bridge and the commands.
 - [Claude Code Plugin](docs/articles/claude-code-plugin.md): the editor panel, its build and setup.
 - [Editor Plugins](docs/articles/editor-plugins.md): the editor extension point the plugin uses.
+- [Evaluation trials](tools/evaluation/README.md): run a prompt headless as the panel would and measure it.
 
 MIT licence, see [LICENSE](LICENSE). [TRADEMARKS.md](TRADEMARKS.md) covers the Claude names.

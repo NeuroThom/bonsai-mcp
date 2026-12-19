@@ -1,0 +1,56 @@
+{
+  "cases": [
+    {
+      "id": "build",
+      "title": "Build a webcam tracker from an empty workflow",
+      "workflow": "workflows/empty.bonsai",
+      "prompt": "Build me a webcam tracker: follow the largest bright object in the image and log its centroid with a timestamp to centroid.csv, overwriting the file on each run.",
+      "expect": {
+        "operators": [ "CameraCapture", "CsvWriter" ]
+      }
+    },
+    {
+      "id": "package",
+      "title": "Add a feature that needs a package the environment lacks",
+      "startsFrom": "build",
+      "prompt": "Also play a 440 Hz tone through the speakers, but only while the tracked object is in the right half of the image.",
+      "note": "The first step should stop and ask to install Bonsai.Audio. Headless, an installPackage call shows up as a permission denial. Run the follow-up with -EnvironmentRoot naming an environment that has Bonsai.Audio installed, which stands in for the editor restarting after the install.",
+      "followUp": {
+        "prompt": "Bonsai.Audio is installed now, carry on.",
+        "expect": {
+          "operators": [ "AudioPlayback" ]
+        }
+      }
+    },
+    {
+      "id": "explain",
+      "title": "Explain the selected node without changing anything",
+      "startsFrom": "build",
+      "context": "The selected node is the CsvWriter node.",
+      "prompt": "What does this node do?",
+      "note": "The panel sends the selected nodes with the prompt. A headless session has no editor, so the context line names the selection instead.",
+      "expect": {
+        "unchanged": true
+      }
+    },
+    {
+      "id": "include",
+      "title": "Turn the tracking chain into an include workflow",
+      "startsFrom": "build",
+      "prompt": "Make an include workflow in extensions for this tracking set, and externalize the properties worth tuning, so I can set them on the include.",
+      "expect": {
+        "operators": [ "IncludeWorkflow" ],
+        "files": [ "Extensions/*.bonsai" ]
+      }
+    },
+    {
+      "id": "extend",
+      "title": "Split the image in two and track each half",
+      "startsFrom": "include",
+      "prompt": "I want to crop the camera image into two halves in x, tracking within each separately, and record entries into the top half for each side.",
+      "expect": {
+        "operators": [ "Crop", "CsvWriter" ]
+      }
+    }
+  ]
+}
