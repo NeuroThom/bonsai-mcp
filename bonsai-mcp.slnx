@@ -10,5 +10,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Bonsai.ClaudeCode.Tests/Bonsai.ClaudeCode.Tests.csproj" />
     <Project Path="tests/BonsaiMcp.Tests/BonsaiMcp.Tests.csproj" />
+    <Project Path="tests/EmbeddedWorkflowFixture/EmbeddedWorkflowFixture.csproj" />
   </Folder>
 </Solution>

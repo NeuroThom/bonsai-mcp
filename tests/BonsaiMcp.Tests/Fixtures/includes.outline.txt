@@ -9,4 +9,5 @@ nodes
           (include cycle, not expanded again)
       2 IncludeWorkflow Extensions\Missing.bonsai  (not found)
       3 IncludeWorkflow Bonsai.Harp:Device.bonsai  (embedded, not expanded)
+          (no Bonsai environment to find the assembly in)
       edges 0>1 1>2 2>3

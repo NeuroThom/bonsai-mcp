@@ -88,10 +88,27 @@ nodes
           (include cycle, not expanded again)
       2 IncludeWorkflow Extensions\Missing.bonsai  (not found)
       3 IncludeWorkflow Bonsai.Harp:Device.bonsai  (embedded, not expanded)
+          (no Bonsai environment to find the assembly in)
       edges 0>1 1>2 2>3
 ```
 
-Workflows embedded as resources in a package assembly are listed but not expanded.
+An include path of the form `Assembly:Name.bonsai` names a workflow embedded as a resource in a package assembly. Bonsai splits the path at the first colon, loads the assembly the first part names, and reads the manifest resource whose name joins both parts with a period, so `Bonsai.Harp:WithLatestTimestamp.bonsai` is the resource `Bonsai.Harp.WithLatestTimestamp.bonsai` of `Bonsai.Harp.dll`. A path with no extension gains `.bonsai` first, but only when nothing after the colon looks like an extension. The outline finds the assembly in the workflow's Bonsai environment, in the editor's own `.bonsai` folder or else at the location `Bonsai.config` records for it, the order the editor uses, reads the resource without loading the assembly, and expands it like an included file, includes inside it too. The assembly path is printed with the first include from that assembly. The expanded workflow is read only, because it lives inside a package and an edit could never be saved:
+
+```text
+  1 IncludeWorkflow Bonsai.Harp:WithLatestTimestamp  (embedded in Bonsai.Harp: <project>\.bonsai\Packages\Bonsai.Harp.3.6.1\lib\net462\Bonsai.Harp.dll)
+      (embedded workflow, read only: it lives in a package assembly, and the numbers are positions in that resource, not editable addresses)
+      0 WorkflowInput "Source1"
+      1 ExternalizedMapping {Name}
+      2 SubscribeSubject "Timestamp"
+      3 rx:WithLatestFrom
+      4 harp:CreateTimestamped
+      5 WorkflowOutput
+      edges 0>3 1>2 2>3:2 3>4 4>5
+  2 IncludeWorkflow BonVision:Primitives.NoSuchThing.bonsai  (embedded, not expanded)
+      (no resource BonVision.Primitives.NoSuchThing.bonsai in BonVision.dll)
+```
+
+When the assembly or the resource cannot be found, the line below the include says why, and the outline carries on.
 
 ### getOperatorCatalogue
 
