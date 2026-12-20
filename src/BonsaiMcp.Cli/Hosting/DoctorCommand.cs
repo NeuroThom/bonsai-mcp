@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using BonsaiMcp.Bridge.Ide;
 using BonsaiMcp.Bridge.Live;
 using BonsaiMcp.Deployment;
 using BonsaiMcp.Editors;
@@ -21,6 +22,7 @@ static class DoctorCommand
 
         Console.WriteLine($"lock directory   {settings.LockDirectory}  {(Directory.Exists(settings.LockDirectory) ? "exists" : "missing")}"
             + "  (Claude Code IDE bridge only)");
+        ReportStaleLocks(settings.LockDirectory, Console.Out);
         Console.WriteLine($"ide port         {settings.Port}  {(IsPortFree(settings.Port) ? "free" : "in use")}"
             + "  (Claude Code IDE bridge only)");
 
@@ -81,6 +83,21 @@ static class DoctorCommand
                     + ", redeploy with bonsai-mcp deploy-plugin",
             };
             output.WriteLine($"  {deployed.ProjectRoot}  {state}");
+        }
+    }
+
+    /// <summary>
+    /// The Bonsai locks left behind by an editor or bridge that was killed. They are listed and never
+    /// deleted, because the doctor only reads. The next editor or bridge to start deletes them.
+    /// </summary>
+    internal static void ReportStaleLocks(string lockDirectory, TextWriter output, Func<int, string?>? processName = null)
+    {
+        var stale = IdeLockFile.FindStaleLocks(lockDirectory, processName);
+        output.WriteLine($"stale locks      {stale.Count}"
+            + (stale.Count == 0 ? "" : "  (left by a Bonsai editor or bridge that was killed, deleted by the next one to start)"));
+        foreach (var path in stale)
+        {
+            output.WriteLine($"  {path}");
         }
     }
 

@@ -77,6 +77,13 @@ namespace Bonsai.ClaudeCode
             host.Log = TraceMessage;
             server.ClientInitialized += OnClientInitialized;
 
+            // Swept before ours is written, so an editor or bridge that was killed leaves no dead
+            // Bonsai entry for Claude Code to offer.
+            foreach (var stale in IdeLockFile.DeleteStaleLocks(IdeLockFile.DefaultDirectory()))
+            {
+                TraceMessage("Deleted stale lock " + stale);
+            }
+
             lockFile = new IdeLockFile(IdeLockFile.DefaultDirectory(), host.Port, authToken: authToken);
             WriteLockFile(state);
             lastNotifiedPath = state.FilePath;

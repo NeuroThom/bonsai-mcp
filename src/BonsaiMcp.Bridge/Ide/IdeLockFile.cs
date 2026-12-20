@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BonsaiMcp.Bridge.Live;
 
 namespace BonsaiMcp.Bridge.Ide;
 
@@ -17,6 +18,15 @@ public sealed class IdeLockFile
 
     /// <summary>The request header that carries the auth token on the WebSocket upgrade.</summary>
     public const string AuthHeader = "x-claude-code-ide-authorization";
+
+    /// <summary>The process name of bonsai-mcp, which writes a lock from <c>bonsai-mcp serve</c>.</summary>
+    const string BridgeProcessName = "bonsai-mcp";
+
+    /// <summary>
+    /// The process name of the dotnet host, which a bridge runs as when started from its dll, for
+    /// example with <c>dotnet run</c>.
+    /// </summary>
+    const string DotnetHostProcessName = "dotnet";
 
     readonly int pid;
 
@@ -141,37 +151,117 @@ public sealed class IdeLockFile
     /// </summary>
     public static int? FindLiveOwner(string lockPath)
     {
-        string json;
+        if (!TryRead(lockPath, out var pid, out _))
+        {
+            return null;
+        }
+
+        using var current = Process.GetCurrentProcess();
+        return string.Equals(ProcessNameOf(pid), current.ProcessName, StringComparison.OrdinalIgnoreCase)
+            ? pid
+            : null;
+    }
+
+    /// <summary>
+    /// The Bonsai locks in <paramref name="directory"/> whose owner is gone, read without touching any
+    /// of them. A lock is ours when its IDE name is <see cref="IdeName"/>. It is stale when its pid is
+    /// not running, or was recycled into a program that cannot write a Bonsai lock. The
+    /// locks of other IDEs, files that cannot be read or parsed, and the lock of this process are
+    /// never listed.
+    /// </summary>
+    /// <param name="directory">The lock directory to scan.</param>
+    /// <param name="processName">
+    /// Returns the process name of a pid, or null when no such process runs. It defaults to the real
+    /// process table, and tests pass their own.
+    /// </param>
+    public static IReadOnlyList<string> FindStaleLocks(string directory, Func<int, string?>? processName = null)
+    {
+        var lookup = processName ?? ProcessNameOf;
+        var stale = new List<string>();
+        string[] files;
         try
         {
-            json = File.ReadAllText(lockPath);
+            files = Directory.GetFiles(directory, "*.lock");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return null;
+            return stale;
         }
 
-        int pid;
-        try
+        var ownPid = CurrentProcessId;
+        foreach (var file in files)
         {
-            using var document = JsonDocument.Parse(json);
-            if (!document.RootElement.TryGetProperty("pid", out var pidElement) || !pidElement.TryGetInt32(out pid))
+            if (!TryRead(file, out var pid, out var ideName)
+                || !string.Equals(ideName, IdeName, StringComparison.Ordinal)
+                || pid == ownPid
+                || IsOwnerName(lookup(pid)))
             {
-                return null;
+                continue;
+            }
+
+            stale.Add(file);
+        }
+
+        return stale;
+    }
+
+    /// <summary>
+    /// Deletes the locks that <see cref="FindStaleLocks"/> lists, so an editor or bridge that was
+    /// killed leaves no dead Bonsai entry for Claude Code to offer. A file that vanishes, is in use or
+    /// cannot be deleted is skipped. Returns the paths that were deleted.
+    /// </summary>
+    /// <param name="directory">The lock directory to sweep.</param>
+    /// <param name="processName">The process lookup, as for <see cref="FindStaleLocks"/>.</param>
+    public static IReadOnlyList<string> DeleteStaleLocks(string directory, Func<int, string?>? processName = null)
+    {
+        var deleted = new List<string>();
+        foreach (var file in FindStaleLocks(directory, processName))
+        {
+            try
+            {
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                    deleted.Add(file);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
             }
         }
-        catch (JsonException)
+
+        return deleted;
+    }
+
+    /// <summary>
+    /// True for the programs that write Bonsai locks. These are the Bonsai editor, bonsai-mcp, the
+    /// dotnet host that a bridge started from its dll runs as, and whatever this process runs as.
+    /// </summary>
+    static bool IsOwnerName(string? name)
+    {
+        if (name == null)
         {
-            return null;
+            return false;
         }
 
+        if (string.Equals(name, LiveProtocol.EditorProcessName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, BridgeProcessName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, DotnetHostProcessName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        using var current = Process.GetCurrentProcess();
+        return string.Equals(name, current.ProcessName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The process name of <paramref name="pid"/>, or null when no such process runs.</summary>
+    static string? ProcessNameOf(int pid)
+    {
         try
         {
             using var process = Process.GetProcessById(pid);
-            using var current = Process.GetCurrentProcess();
-            return string.Equals(process.ProcessName, current.ProcessName, StringComparison.OrdinalIgnoreCase)
-                ? pid
-                : null;
+            return process.ProcessName;
         }
         catch (ArgumentException)
         {
@@ -180,6 +270,46 @@ public sealed class IdeLockFile
         catch (InvalidOperationException)
         {
             return null;
+        }
+    }
+
+    /// <summary>Reads the pid and IDE name of a lock. False when the file is missing or not a lock.</summary>
+    static bool TryRead(string lockPath, out int pid, out string? ideName)
+    {
+        pid = 0;
+        ideName = null;
+        string json;
+        try
+        {
+            json = File.ReadAllText(lockPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("pid", out var pidElement)
+                || pidElement.ValueKind != JsonValueKind.Number
+                || !pidElement.TryGetInt32(out pid))
+            {
+                return false;
+            }
+
+            if (root.TryGetProperty("ideName", out var nameElement) && nameElement.ValueKind == JsonValueKind.String)
+            {
+                ideName = nameElement.GetString();
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 }
