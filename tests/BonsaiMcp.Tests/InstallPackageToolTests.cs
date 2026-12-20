@@ -168,7 +168,7 @@ public class InstallPackageToolTests : IDisposable
     {
         var error = await Assert.ThrowsAsync<ToolException>(() => CallAsync(Tools(), new { packageId = "Bonsai.Audio" }));
 
-        Assert.StartsWith("no Bonsai editor with the Claude Code panel is running", error.Message);
+        Assert.StartsWith("no Bonsai editor offering the live bridge is running", error.Message);
         Assert.Contains("Tools > Manage Packages", error.Message);
         Assert.Contains("wait for the editor to restart", error.Message);
     }
@@ -179,7 +179,7 @@ public class InstallPackageToolTests : IDisposable
         using var editor = new FakeLiveEditor(directory, @"C:\lab\live.bonsai");
         var error = await Assert.ThrowsAsync<ToolException>(() => CallAsync(Tools(), new { packageId = "Bonsai.Audio" }));
 
-        Assert.Contains("cannot install packages for Claude", error.Message);
+        Assert.Contains("cannot install packages through the live bridge", error.Message);
         Assert.Contains("too old", error.Message);
     }
 

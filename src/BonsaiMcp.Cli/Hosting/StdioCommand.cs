@@ -6,8 +6,9 @@ using BonsaiMcp.Editors;
 namespace BonsaiMcp.Cli.Hosting;
 
 /// <summary>
-/// Runs the MCP tool server over stdio; this is the process `claude mcp add --scope user bonsai --
-/// bonsai-mcp stdio` spawns. Stdout carries only JSON-RPC; everything human goes to stderr.
+/// Runs the MCP tool server over stdio; this is the process an MCP client spawns, for example Claude
+/// Code after `claude mcp add --scope user bonsai -- bonsai-mcp stdio`. Stdout carries only JSON-RPC;
+/// everything human goes to stderr.
 /// </summary>
 static class StdioCommand
 {

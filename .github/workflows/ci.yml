@@ -13,8 +13,8 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   # Bonsai.ClaudeCode references assemblies from a local build of the bonsai-rx fork, which is not
-  # available here; the filter lists every other project in bonsai-claude.slnx.
-  SOLUTION: bonsai-claude.ci.slnf
+  # available here; the filter lists every other project in bonsai-mcp.slnx.
+  SOLUTION: bonsai-mcp.ci.slnf
 
 jobs:
   build:
@@ -42,32 +42,15 @@ jobs:
 
       # Packing proves the package builds, not that it is complete. The knowledge base is an embedded
       # resource, so a packaging mistake would lose it and every other check would still pass. This
-      # installs the package as a real user does and calls getBonsaiKnowledge over stdio.
+      # installs the package as a real user does and calls getBonsaiKnowledge over stdio. The release
+      # workflow runs the same script, so the two checks cannot drift apart.
       - name: Smoke test the packed tool
         shell: pwsh
         run: |
           $tool = Join-Path $env:RUNNER_TEMP 'bonsai-mcp-tool'
           dotnet tool install bonsai-mcp --tool-path $tool --source artifacts/package
           try {
-            $exe = Join-Path $tool 'bonsai-mcp.exe'
-            & $exe --help | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "bonsai-mcp --help exited with $LASTEXITCODE" }
-            $request = @(
-              '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
-              '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-              '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"getBonsaiKnowledge","arguments":{"topics":true}}}'
-            )
-            $response = $request | & $exe stdio
-            if ($LASTEXITCODE -ne 0) { throw "bonsai-mcp stdio exited with $LASTEXITCODE" }
-            $answer = $response | Where-Object { $_ -like '*"id":2*' } | Select-Object -First 1
-            if (-not $answer) { throw 'the packed tool server did not answer the getBonsaiKnowledge call' }
-            if ($answer -notmatch 'bonsai knowledge: (\d+) entries, (\d+) topics') {
-              throw "unexpected getBonsaiKnowledge answer: $answer"
-            }
-            if ([int]$Matches[1] -lt 1 -or [int]$Matches[2] -lt 1) {
-              throw 'the knowledge base embedded in the packed tool is empty'
-            }
-            "packed tool answered with $($Matches[1]) knowledge entries in $($Matches[2]) topics"
+            ./build/Test-BonsaiMcp.ps1 -Path (Join-Path $tool 'bonsai-mcp.exe')
           }
           finally {
             dotnet tool uninstall bonsai-mcp --tool-path $tool

@@ -84,7 +84,11 @@ public sealed class OperatorScanner
     {
         var assemblyName = assembly.GetName().Name ?? "";
         var package = config.GetPackage(assemblyName)?.Id;
+        // The single-file analyzer flags every Assembly.Location. This assembly comes from the metadata
+        // context, which loads it from a file path, so Location is set even in a single-file app.
+#pragma warning disable IL3000
         var docs = XmlDocReader.ForAssembly(assembly.Location);
+#pragma warning restore IL3000
         var prefixes = ReadNamespacePrefixes(assembly);
         var result = new List<OperatorInfo>();
 

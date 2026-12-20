@@ -1,6 +1,6 @@
-# bonsai-claude
+# bonsai-mcp
 
-bonsai-claude connects [Claude Code](https://code.claude.com/docs) to the [Bonsai](https://bonsai-rx.org) visual programming editor. A Claude Code session can see which workflows are open in the editor, read a compact outline of any workflow file, look up the operators installed in a Bonsai project, consult a curated knowledge base of verified Bonsai behaviour, and open a workflow in the editor. With the editor plugin it can also read the open workflow with its unsaved edits, change it in place as a single undo step that the user reviews, undoes or saves, and install packages once the user confirms.
+bonsai-mcp connects [Claude Code](https://code.claude.com/docs) to the [Bonsai](https://bonsai-rx.org) visual programming editor. A Claude Code session can see which workflows are open in the editor, read a compact outline of any workflow file, look up the operators installed in a Bonsai project, consult a curated knowledge base of verified Bonsai behaviour, and open a workflow in the editor. With the editor plugin it can also read the open workflow with its unsaved edits, change it in place as a single undo step that the user reviews, undoes or saves, and install packages once the user confirms.
 
 The project has two parts:
 
@@ -10,7 +10,7 @@ The project has two parts:
 The plugin is built on a new editor plugin extension point, described in [Editor Plugins](articles/editor-plugins.md). That extension point is not yet part of a Bonsai release: it currently lives on the `editor-extensions` branch of the [NeuroThom/bonsai](https://github.com/NeuroThom/bonsai/tree/editor-extensions) fork, pending an upstream proposal.
 
 > [!NOTE]
-> bonsai-claude is in early development, and neither part is published as a package yet. Live edits to the open workflow go through the editor plugin: each call is one undo step, the workflow is left unsaved for the user to review, and the `Allow workflow edits` checkbox in the panel switches them off. Installing a package changes the project's Bonsai environment, so the editor asks the user to confirm it in a dialog first.
+> bonsai-mcp is in early development, and neither part is published as a package yet. Live edits to the open workflow go through the editor plugin: each call is one undo step, the workflow is left unsaved for the user to review, and the `Allow workflow edits` checkbox in the panel switches them off. Installing a package changes the project's Bonsai environment, so the editor asks the user to confirm it in a dialog first.
 
 ## Requirements
 

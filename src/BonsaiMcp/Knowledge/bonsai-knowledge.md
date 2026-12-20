@@ -419,7 +419,7 @@ An operator missing from the catalogue belongs to a package the environment lack
 names it anyway loads as a placeholder and fails to build. Install the package through Tools, Manage
 Packages in the editor, or with installPackage once the user agrees, which confirms in an editor dialog.
 Either way the package manager resolves the dependencies, records them in .bonsai/Bonsai.config and
-restarts the editor on the same workflow, and the panel conversation carries on after the restart.
+restarts the editor on the same workflow, and a session running in the editor's own panel carries on after the restart.
 Never add a package to Bonsai.config by hand, because a restore installs listed packages without
 their dependencies.
 source: Bootstrapper.cs:120-156; PackageExtensions.cs:138-148; EditorForm.cs:2426-2430; Program.cs:335-347; PackageInstallService.cs

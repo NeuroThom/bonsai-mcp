@@ -1,0 +1,196 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # A manual run is a dry run: it builds, tests and smoke tests everything a release would carry and
+  # uploads the assets as a workflow artifact, but creates no release.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, without a leading v, for example 0.2.0 or 0.2.0-rc.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # Bonsai.ClaudeCode references assemblies from a local build of the bonsai-rx fork, which is not
+  # available here. The filter lists every other project in bonsai-mcp.slnx.
+  SOLUTION: bonsai-mcp.ci.slnf
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # A tag push takes the version from the tag (v0.2.0 gives 0.2.0), a dry run from its input. Both
+      # reach the script through the environment, never inline, and must be a semantic version, so a
+      # mistyped tag fails here and not after a full build. The version goes to every later step as
+      # VERSION.
+      - name: Read the version
+        id: version
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $source = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:TAG } else { $env:INPUT_VERSION }
+          $version = "$source" -creplace '^v', ''
+          $pattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-((0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?\z'
+          if ($version -cnotmatch $pattern) {
+            throw "'$source' is not a valid release version. Expected MAJOR.MINOR.PATCH with an optional prerelease suffix, for example 0.2.0 or 0.2.0-rc.1, and a tag such as v0.2.0."
+          }
+          $prerelease = if ($version.Contains('-')) { 'true' } else { 'false' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "version $version, prerelease $prerelease"
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore ${{ env.SOLUTION }} -p:Version=${{ env.VERSION }}
+
+      - name: Build
+        run: dotnet build ${{ env.SOLUTION }} --configuration Release --no-restore -p:Version=${{ env.VERSION }}
+
+      - name: Test
+        run: dotnet test ${{ env.SOLUTION }} --configuration Release --no-build -p:Version=${{ env.VERSION }} --logger "console;verbosity=normal"
+
+      - name: Pack bonsai-mcp tool
+        run: dotnet pack src/BonsaiMcp.Cli/BonsaiMcp.Cli.csproj --configuration Release --no-build -p:Version=${{ env.VERSION }} --output artifacts/package
+
+      # Self-contained, single file and compressed: one bonsai-mcp.exe that needs no .NET install.
+      # Debug symbols are embedded so the publish folder holds no loose .pdb files. A win-arm64 asset
+      # would be a second publish with --runtime win-arm64. It is left out because an x64 runner
+      # cannot smoke test it.
+      - name: Publish standalone executable
+        run: >-
+          dotnet publish src/BonsaiMcp.Cli/BonsaiMcp.Cli.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=embedded
+          -p:Version=${{ env.VERSION }}
+          --output artifacts/publish/win-x64
+
+      # Code signing of artifacts/publish/win-x64/bonsai-mcp.exe would go here, before the smoke test,
+      # so the signed file is the one tested and shipped. It is not set up.
+
+      # Both deliverables run the same smoke test as CI, plus a check that the server reports the
+      # version being released, before anything is uploaded.
+      - name: Smoke test the packed tool
+        shell: pwsh
+        run: |
+          $tool = Join-Path $env:RUNNER_TEMP 'bonsai-mcp-tool'
+          dotnet tool install bonsai-mcp --tool-path $tool --source artifacts/package --version $env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "dotnet tool install exited with $LASTEXITCODE" }
+          try {
+            ./build/Test-BonsaiMcp.ps1 -Path (Join-Path $tool 'bonsai-mcp.exe') -ExpectedVersion $env:VERSION
+          }
+          finally {
+            dotnet tool uninstall bonsai-mcp --tool-path $tool
+          }
+
+      - name: Smoke test the standalone executable
+        shell: pwsh
+        run: ./build/Test-BonsaiMcp.ps1 -Path artifacts/publish/win-x64/bonsai-mcp.exe -ExpectedVersion $env:VERSION
+
+      # The zip carries only the executable, the licence and the readme, not the other files the publish
+      # folder holds. SHA256SUMS.txt is in the format sha256sum prints, so sha256sum -c can check it.
+      - name: Assemble release assets
+        shell: pwsh
+        run: |
+          $release = Join-Path $PWD 'artifacts/release'
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          $zip = Join-Path $release "bonsai-mcp-$env:VERSION-win-x64.zip"
+          Compress-Archive -Path artifacts/publish/win-x64/bonsai-mcp.exe, LICENSE, README.md -DestinationPath $zip
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+          try { $entries = ($archive.Entries.FullName | Sort-Object) -join ', ' } finally { $archive.Dispose() }
+          if ($entries -ne 'bonsai-mcp.exe, LICENSE, README.md') { throw "unexpected zip content: $entries" }
+          $packages = @(Get-ChildItem artifacts/package -Filter *.nupkg)
+          if ($packages.Count -ne 1) { throw "expected one package in artifacts/package, found $($packages.Count)" }
+          Copy-Item $packages[0].FullName $release
+          $sums = Get-ChildItem $release -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          }
+          [IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS.txt'), ($sums -join "`n") + "`n")
+          Get-ChildItem $release | Format-Table Name, Length -AutoSize
+          Get-Content (Join-Path $release 'SHA256SUMS.txt')
+
+      # A build provenance attestation (actions/attest) would go here. It needs a public repository,
+      # or GitHub Enterprise Cloud for a private one, plus id-token and attestations write permissions.
+
+      # For a dry run this artifact is the output. For a tag push it also carries the assets to the
+      # release job, which is the only job allowed to write.
+      - name: Upload release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: bonsai-mcp-${{ env.VERSION }}-release
+          path: artifacts/release/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      PRERELEASE: ${{ needs.build.outputs.prerelease }}
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v8
+        with:
+          name: bonsai-mcp-${{ needs.build.outputs.version }}-release
+          path: release
+
+      # A release is never overwritten. When the tag already has one, published or draft, the run
+      # stops and the old release has to be deleted by hand, or a new tag pushed. gh exits with 1 when
+      # there is no release, which is the expected case, so the step ends with an explicit exit 0.
+      - name: Check the tag has no release
+        shell: pwsh
+        run: |
+          $output = gh release view $env:TAG --json tagName 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            throw "tag $env:TAG already has a release. Delete it first, or push a new tag, to release again."
+          }
+          if ("$output" -notmatch 'release not found') {
+            throw "could not check for an existing release of $env:TAG`: $output"
+          }
+          "tag $env:TAG has no release yet"
+          exit 0
+
+      # Immutable releases lock the assets once a release is published, so GitHub's guidance is to
+      # create a draft, attach every asset, then publish it.
+      - name: Create the release
+        shell: pwsh
+        run: |
+          $flags = @('--draft', '--generate-notes', '--verify-tag')
+          if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' }
+          $assets = @(Get-ChildItem release -File | ForEach-Object FullName)
+          gh release create $env:TAG @flags @assets
+          if ($LASTEXITCODE -ne 0) { throw "gh release create exited with $LASTEXITCODE" }
+          gh release edit $env:TAG --draft=false
+          if ($LASTEXITCODE -ne 0) { throw "gh release edit exited with $LASTEXITCODE. The release is left as a draft." }
+
+      # A push of the .nupkg to nuget.org would go here, through NuGet trusted publishing
+      # (NuGet/login, with id-token write permission). It is not set up.

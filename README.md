@@ -1,4 +1,4 @@
-# bonsai-claude
+# bonsai-mcp
 
 Claude Code integration for [Bonsai](https://bonsai-rx.org), the visual reactive programming
 language whose workflows are `.bonsai` XML files. It gives a Claude Code session access to the
@@ -144,8 +144,8 @@ The plugin needs a local build of the fork, so CI builds and tests everything el
 solution filter; with the fork built, `dotnet build` and `dotnet test` cover the whole solution.
 
 ```
-dotnet build bonsai-claude.ci.slnf
-dotnet test bonsai-claude.ci.slnf
+dotnet build bonsai-mcp.ci.slnf
+dotnet test bonsai-mcp.ci.slnf
 ```
 
 - [bonsai-mcp](docs/articles/bonsai-mcp.md): the tool server, the IDE bridge and the commands.

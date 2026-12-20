@@ -19,8 +19,10 @@ static class DoctorCommand
     {
         var settings = Settings.Parse(args);
 
-        Console.WriteLine($"lock directory   {settings.LockDirectory}  {(Directory.Exists(settings.LockDirectory) ? "exists" : "missing")}");
-        Console.WriteLine($"ide port         {settings.Port}  {(IsPortFree(settings.Port) ? "free" : "in use")}");
+        Console.WriteLine($"lock directory   {settings.LockDirectory}  {(Directory.Exists(settings.LockDirectory) ? "exists" : "missing")}"
+            + "  (Claude Code IDE bridge only)");
+        Console.WriteLine($"ide port         {settings.Port}  {(IsPortFree(settings.Port) ? "free" : "in use")}"
+            + "  (Claude Code IDE bridge only)");
 
         var globalBonsai = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bonsai", "Bonsai.exe");
@@ -47,7 +49,7 @@ static class DoctorCommand
     internal static void ReportDeployments(IReadOnlyList<EditorInfo> editors, TextWriter output, string? source)
     {
         var built = source != null && File.Exists(Path.Combine(source, PluginDeployment.PluginAssemblyName));
-        output.WriteLine($"plugin build     {source ?? "(not a bonsai-claude checkout)"}  "
+        output.WriteLine($"plugin build     {source ?? "(not a bonsai-mcp checkout)"}  "
             + $"{(built ? "built" : "not built")}");
         if (source == null || !built)
         {
@@ -88,7 +90,7 @@ static class DoctorCommand
     }
 
     /// <summary>
-    /// The live bridges on this machine, each one called once. This is how a user finds out why Claude
+    /// The live bridges on this machine, each one called once. This is how a user finds out why the agent
     /// cannot see the workflow they have open: no endpoint file means no plugin, and an endpoint that
     /// does not answer means the editor is wedged or was killed without cleaning up.
     /// </summary>
@@ -101,8 +103,8 @@ static class DoctorCommand
         Console.WriteLine($"live bridges     {endpoints.Count} running");
         if (endpoints.Count == 0)
         {
-            Console.WriteLine("  no running editor is offering the live bridge; open a workflow in the "
-                + "Bonsai editor with its Claude Code panel loaded");
+            Console.WriteLine("  no running editor is offering the live bridge; open a workflow in a "
+                + "Bonsai editor running the Claude Code plugin (Bonsai.ClaudeCode), which provides it");
             return;
         }
 

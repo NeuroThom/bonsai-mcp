@@ -5,23 +5,25 @@ namespace BonsaiMcp.Cli;
 static class Program
 {
     const string Usage = """
-        bonsai-mcp: Claude Code integration for the Bonsai editor
+        bonsai-mcp: MCP tool server for the Bonsai editor, with an optional IDE bridge for Claude Code
 
         usage: bonsai-mcp <command> [options]
 
         commands
-          serve            run the IDE bridge daemon (lock file + WebSocket) for Claude Code auto-detection
-          stdio            run the MCP tool server over stdio (what `claude mcp add` spawns)
+          stdio            run the MCP tool server over stdio (the command to register with your MCP client)
+          serve            optional, for Claude Code only: run the IDE bridge daemon (lock file + WebSocket)
+                           so that Claude Code detects the Bonsai editor
           list             list running Bonsai editors and their open workflows (--json, --watch, --windows)
           outline <file>   print the outline of a .bonsai workflow
           scan <dir>       print the operator catalogue for a Bonsai project directory
           open <file>      open or focus a workflow in the Bonsai editor
-          doctor           report the environment: lock directory, port, Bonsai.exe, editors
+          doctor           report the environment: Bonsai.exe, editors, editor plugin, live bridges,
+                           and the lock directory and port of the Claude Code IDE bridge
           deploy-plugin <dir>
                            copy the editor plugin assemblies into a project's Extensions folder
 
         options
-          --port <n>        IDE bridge port (default 35701, env BONSAI_MCP_PORT)
+          --port <n>        Claude Code IDE bridge port (default 35701, env BONSAI_MCP_PORT)
           --workspace <dir> extra workspace folder for the IDE lock (serve, repeatable)
           --source <dir>    plugin build output to deploy (deploy-plugin, default from the checkout)
           --verbose         log protocol traffic to stderr (serve, stdio)

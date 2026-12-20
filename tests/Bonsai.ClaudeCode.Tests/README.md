@@ -8,7 +8,7 @@ no editor and no message loop are needed.
 
 ## This suite is local only, on purpose
 
-It is not in `bonsai-claude.ci.slnf` and it must not be added to it. The filter lists the projects
+It is not in `bonsai-mcp.ci.slnf` and it must not be added to it. The filter lists the projects
 that build from NuGet alone, and continuous integration has no copy of the NeuroThom fork of
 bonsai-rx. This project targets net472 and binds to `Bonsai.Core` and `Bonsai.Design` from
 `artifacts\bin` of that fork, so continuous integration cannot build it, let alone run it. It is

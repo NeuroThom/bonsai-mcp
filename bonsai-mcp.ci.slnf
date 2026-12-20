@@ -1,6 +1,6 @@
 {
   "solution": {
-    "path": "bonsai-claude.slnx",
+    "path": "bonsai-mcp.slnx",
     "projects": [
       "src\\Bonsai.ClaudeCode.Terminal.Harness\\Bonsai.ClaudeCode.Terminal.Harness.csproj",
       "src\\Bonsai.ClaudeCode.Terminal\\Bonsai.ClaudeCode.Terminal.csproj",
