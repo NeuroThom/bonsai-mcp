@@ -173,12 +173,14 @@ The following improvements are planned and not available today:
 
 - Reloading the workflow in the editor when Claude Code changes it.
 - Saving the open workflow from Claude Code, including the first save of a new workflow into the project folder. Live edits are left unsaved today, and the user saves them. This needs a new editor service.
-- Externalizing a property through the live editing tools, the way the editor's Externalize Property command does. Today the editor refuses the edit, so an included workflow saved by Claude Code exposes no properties unless Claude Code edits the saved file by hand.
+- Externalizing a property through the live editing tools, the way the editor's Externalize Property command does. Today `editWorkflow` can add an empty `ExternalizedMapping` node but cannot fill its property list, which is read only, so an included workflow saved by Claude Code exposes no properties unless Claude Code edits the saved file by hand.
 - Starting and stopping the open workflow from Claude Code, behind the user's permission. Today the user presses Start. This needs a new editor service.
-- Loading the Bonsai tools when the panel session starts. Claude Code defers them today, so the first round trip of every conversation is spent fetching them.
-- Sending a warm-up request when the panel opens, so the tools, the primer and the list of installed packages are in the conversation before the first prompt.
-- Carrying on automatically after a package install. The conversation is resumed when the editor restarts, but the user has to tell Claude Code that the package is installed before it continues.
+- Sending a warm-up request when the panel opens, so the list of installed packages is in the conversation before the first prompt. The Bonsai tools and the primer are already loaded when the session starts.
 - Showing on the strip above the terminal how full the conversation's context is, which model is in use and which permission mode is active, with a picker for the model and one for the mode, as the Claude Code extension for Visual Studio Code does. Today these are reached only through Claude Code's own commands typed into the terminal, such as `/model`.
 - Distribution as a Bonsai package, once the editor plugin extension point is available in a Bonsai release.
 - Refreshing an include node's properties when its workflow file changes. Today a property newly externalized in the included workflow appears on the include node only after the node is disconnected and connected again.
 - A presenter mode that starts the panel session without the user's own `CLAUDE.md` files, auto memory and connectors, and with shell tools turned off, for demonstrations and teaching. Today this needs a settings file in the project folder; without one, a session loads the user's global instructions.
+- A smaller request for every panel prompt: a shorter skill listing through Claude Code's skill listing budget, with every skill still available by name, and no git instructions in the system prompt, since a workflow editor has little use for them.
+- One confirmation for a package install instead of two. Today Claude Code asks permission for `installPackage` and then the editor shows its own dialog.
+- A time limit on the `installPackage` tool call, so that a stalled install does not hold up the conversation.
+- Resuming the conversation after a package install when the editor takes longer than five minutes to start again. Today the conversation is resumed only within five minutes of the editor closing.

@@ -226,12 +226,13 @@ The following are planned and not available today:
 - Publishing the `bonsai-mcp` package to nuget.org, so that installing it needs no local build.
 - Starting the bridge automatically from the tool server.
 - Static checks reported through `getDiagnostics`, such as missing include targets and xmlns assemblies absent from `Bonsai.config`.
-- Expanding workflows embedded as resources in package assemblies.
 - Checking that the workflow builds after `editWorkflow` applies an edit, and returning the build errors in the tool result. Today the tool, dry run included, checks only that the edits apply, so a workflow that cannot start, such as one with a missing operator between two nodes, is found when the user presses Start.
-- Falling back to the environment of the running editor when the open workflow has never been saved. Today the catalogue and operator lookups fail with "no .bonsai/Bonsai.config found" in that case, because the editor's folder is not inside a project.
 - Removing a package from the Bonsai environment, the counterpart of `installPackage`: uninstalling it the way Tools > Manage Packages does, with its dependencies that nothing else needs, and clearing its package, assembly reference and assembly location entries from `Bonsai.config`. Today a package can only be removed by hand in the package manager.
 - Clearer errors from `editWorkflow` for nested addresses and connections, naming the addresses that are valid at that level, so that a failed edit inside a nested workflow is put right in one round trip. In rehearsal, errors such as "node at path '0' does not belong to the workflow at path '14'" and repeated failed disconnects cost several round trips each.
-- Returning every match when installed operators share a name, such as `Threshold`, so that the model chooses between them in one call.
 - Opening a new workflow in an editor that is already running with an empty workflow, instead of starting a second editor. Today, with a blank editor open, `openFile` on a newly written file starts another editor.
 - Keeping file reads within the folders the calling session allows. Today `getWorkflow` reads any `.bonsai` file it is given a path to, even when the session's settings deny reads outside the working folder.
 - Failing a package install promptly when a package source cannot be reached, and passing the chosen source to the install. Today an unreachable earlier source fails the install about a minute after the user confirms.
+- A smaller `getBonsaiKnowledge` answer: a list of topics rather than the primer when it is called with no query, a one-line stub for an entry already returned in the conversation, better ranking, three entries by default and a cap on size. The knowledge tool is the largest single source of tool output in a panel session today.
+- `editWorkflow` returning the edits it applied, the new addresses and the nodes they affect, with the full outline only on request.
+- Shorter catalogue answers: namespace listings trimmed to operator names, shorter operator cards, and several operator names in one `getOperator` call.
+- `getWorkflow` answering that the workflow is unchanged since it was last read, instead of sending the outline again.
