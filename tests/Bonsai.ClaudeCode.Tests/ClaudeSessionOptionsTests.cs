@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -186,6 +188,89 @@ namespace Bonsai.ClaudeCode.Tests
             var document = JsonNode.Parse(BonsaiMcpRegistration.BuildConfiguration(null));
 
             Assert.Empty((JsonObject)document["mcpServers"]);
+        }
+
+        [Fact]
+        public void TheBonsaiServerIsMarkedToLoadItsToolsUpFront()
+        {
+            var server = ClaudeSessionOptions.LoadUpFront(BonsaiMcpRegistration.Find(UserConfig, null, @"C:\work\other"));
+
+            var document = JsonNode.Parse(BonsaiMcpRegistration.BuildConfiguration(server));
+
+            var bonsai = document["mcpServers"]["bonsai"];
+            Assert.True((bool)bonsai["alwaysLoad"]);
+            Assert.Equal("user.exe", (string)bonsai["command"]);
+        }
+
+        [Fact]
+        public void AServerTheUserMarkedKeepsTheirChoice()
+        {
+            var server = JsonNode.Parse(@"{ ""command"": ""user.exe"", ""alwaysLoad"": false }");
+
+            Assert.False((bool)ClaudeSessionOptions.LoadUpFront(server)["alwaysLoad"]);
+            Assert.Null(ClaudeSessionOptions.LoadUpFront(null));
+        }
+
+        [Fact]
+        public void AFreshSessionLoadsTheBonsaiToolsUpFront()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "bonsai-claude-session-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var arguments = ClaudeSessionOptions.WriteSessionFiles(folder, JsonNode.Parse(@"{ ""command"": ""user.exe"" }"));
+
+                var mcpConfig = Path.Combine(folder, "mcp.json");
+                Assert.Contains("--mcp-config \"" + mcpConfig + "\"", arguments);
+                var document = JsonNode.Parse(File.ReadAllText(mcpConfig));
+                Assert.True((bool)document["mcpServers"]["bonsai"]["alwaysLoad"]);
+                Assert.Equal(ClaudeSessionOptions.Primer, File.ReadAllText(Path.Combine(folder, "bonsai-primer.md")));
+            }
+            finally
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+            }
+        }
+
+        [Fact]
+        public void TheWayOutLeavesTheToolsTheWayClaudeCodeLoadsThem()
+        {
+            // The ordinary session reads the user's own registration, which the panel never
+            // changes, so the Bonsai tools are deferred there as in any other session.
+            var previous = Environment.GetEnvironmentVariable(ClaudeSessionOptions.FullEnvironmentVariable);
+            Environment.SetEnvironmentVariable(ClaudeSessionOptions.FullEnvironmentVariable, "1");
+            try
+            {
+                Assert.Equal(ClaudeSessionOptions.IdeArgument, ClaudeSessionOptions.BuildArguments(@"C:\work\rig"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(ClaudeSessionOptions.FullEnvironmentVariable, previous);
+            }
+        }
+
+        [Theory]
+        [InlineData("plain")]
+        [InlineData("two words")]
+        [InlineData("a \"quoted\" word")]
+        [InlineData(@"C:\folder\")]
+        [InlineData(@"ends with \\")]
+        [InlineData(@"slash before \"" quote")]
+        [InlineData("")]
+        public void AQuotedArgumentReachesTheProgramAsWritten(string text)
+        {
+            var parsed = CommandLine.Split("claude.exe " + ClaudeSessionOptions.QuoteArgument(text));
+
+            Assert.Equal(new[] { "claude.exe", text }, parsed);
+        }
+
+        [Fact]
+        public void NoPromptLeavesTheCommandLineAsItWas()
+        {
+            Assert.Equal("--ide", ClaudeSessionOptions.WithPrompt("--ide", null));
+            Assert.Equal("--ide", ClaudeSessionOptions.WithPrompt("--ide", string.Empty));
         }
     }
 }
