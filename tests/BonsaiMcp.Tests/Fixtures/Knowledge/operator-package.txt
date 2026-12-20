@@ -1,4 +1,4 @@
-bonsai knowledge: 5 of 41 entries matching "AudioPlayback package", best first. Narrow the query or raise limit for the rest.
+bonsai knowledge: 5 of 42 entries matching "AudioPlayback package", best first. Narrow the query or raise limit for the rest.
 
 PKG20 [packages, operators, install, devices]
 Bonsai.Audio provides AudioCapture, AudioPlayback, AudioReader, AudioWriter, CreateAudioContext, CreateSource, PlaySource, PauseSource, StopSource, RewindSource, UpdateSource, UpdateListener, UpdateBuffer and AudioResources under the al prefix (clr-namespace:Bonsai.Audio;assembly=Bonsai.Audio). It plays and records through OpenAL, so installing it also installs openal.redist 2.0.7 from nuget.org. It is not in a default environment, and the Starter Pack includes it.

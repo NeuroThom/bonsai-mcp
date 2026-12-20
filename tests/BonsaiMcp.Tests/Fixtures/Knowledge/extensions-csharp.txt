@@ -1,8 +1,16 @@
-bonsai knowledge: 5 of 33 entries matching "C# 5 in a script extension", best first. Narrow the query or raise limit for the rest.
+bonsai knowledge: 5 of 37 entries matching "C# 5 in a script extension", best first. Narrow the query or raise limit for the rest.
 
 EXT1 [extensions, csharp, errors]
-Bonsai compiles script extensions, which are Extensions/*.cs, with the CodeDOM C# 5 compiler in every release up to 2.9.3, not with Roslyn. String interpolation, ?. and ?[], nameof, expression bodied members, auto property initializers, out var, using var and pattern matching all fail at load with CS1056, CS1002 and friends. Write C# 5 only: string.Format instead of interpolation, an explicit null check instead of ?., and `as` plus a null test instead of `is T x`.
-source: ScriptExtensionsProvider.cs:164-166; bonsai-rx.org scripting extensions docs
+Bonsai compiles script extensions, which are Extensions/*.cs, with the CodeDOM C# 5 compiler in every release up to 2.9.3, not with Roslyn, so newer syntax fails at load with CS1056, CS1525, CS1519, CS1002, CS1003, CS1026 or CS0103. String interpolation gives CS1056, ?. gives CS1525, nameof gives CS0103, expression bodied members and auto property initializers give CS1519 or CS1002, and out var, using var and pattern matching give CS1026 and CS1002. Write C# 5 only: string.Format instead of interpolation, an explicit null check instead of ?., and `as` plus a null test instead of `is T x`.
+source: ScriptExtensionsProvider.cs:164-166; bonsai-rx.org scripting extensions docs; each construct compiled with the .NET Framework 4.8 csc.exe, which supports up to C# 5, 2026-12-19
+
+EXT15 [extensions, csharp, operators]
+The editor's template for a new CSharpTransform node writes: `using Bonsai; using System; using System.ComponentModel; using System.Collections.Generic; using System.Linq; using System.Reactive.Linq; [Combinator] [Description("")] [WorkflowElementCategory(ElementCategory.Transform)] public class TransformScript { public IObservable<int> Process(IObservable<int> source) { return source.Select(value => value); } }`. Bonsai calls the public method named Process, and the class sits in the global namespace (EXT10). The template copies the upstream output type into both places, so change the return type to what the transform produces, and keep the body C# 5 (EXT1).
+source: ScriptComponentEditor.cs:160-198 and CSharpScript.cs:87-95 at tag 2.9.3; CombinatorAttribute.cs:45
+
+EXT16 [extensions, csharp, operators, sinks]
+The other script templates change only the category and the body. CSharpSource writes `public IObservable<int> Process()` returning `Observable.Return(0)`, CSharpSink keeps the input type and returns `source.Do(value => Console.WriteLine(value))`, and CSharpCombinator returns `source`. The editor offers to save the file in Extensions as the category plus Script, such as SinkScript.cs, adds usings for Bonsai, System, System.ComponentModel, System.Collections.Generic, System.Linq, System.Reactive.Linq and the input type's namespace, and the node stays a placeholder until Extensions are reloaded (EXT6).
+source: ScriptComponentEditor.cs:24,112,137-141,160-198 and CSharpScript.cs:13,48-105 at tag 2.9.3
 
 EXT3 [extensions, csharp, packages]
 A successful dotnet build and a LangVersion in Extensions.csproj prove nothing about what Bonsai will accept. Bonsai reads that csproj only for PackageReference ids, AllowUnsafeBlocks and UseWindowsForms, then compiles Extensions/**/*.cs itself with only /unsafe and /optimize, ignoring DefineConstants (#2121). Load the top level workflow in Bonsai to test a script extension. Library repositories that ship package operators are the exception, where dotnet build is the real build.
@@ -11,11 +19,3 @@ source: ScriptExtensionsProjectMetadata.cs:55,70-83, ScriptExtensionsProvider.cs
 EXT14 [extensions, csharp, versions]
 The C# 5 ceiling ends with PR #2707, merged to main on 2026-11-18 and not yet in a release. It compiles out of process with Roslyn through a portable .NET 8 Bonsai.Build tool, which makes LangVersion load bearing, caches output in .bonsai/Build (gitignore it) and makes the .NET 8 runtime a requirement (#2723). Until a release ships it, assume C# 5.
 source: PR #2707; issue #2723
-
-EXT13 [extensions, editor, versions]
-Smaller extension traps: collection properties need Reload Extensions before the property grid initialises them (#2652), System.Design could not be referenced before 2.9.2 (#2693), debugging works only through Visual Studio Attach to Process and not VS Code, and Mono on Linux accepts newer C# than Windows does, so a script can compile on one operating system only (#2031).
-source: issues #2652, #2693, #2031
-
-EXT4 [extensions, errors, editor]
-Script compile errors go only to stderr, and Bonsai then runs on without the Extensions assembly. What you see instead is a red placeholder node or "proxy for the unknown type", which looks like a missing package. Launch Bonsai from a terminal when debugging extensions so the real error is visible.
-source: ScriptExtensionsProvider.cs:167-179; bonsai-rx.org scripting extensions docs

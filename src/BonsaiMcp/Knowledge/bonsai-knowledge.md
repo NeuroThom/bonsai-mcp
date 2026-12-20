@@ -23,11 +23,12 @@ No em dashes, no en dashes, and no hyphen used as sentence punctuation: a model 
 ## EXT1
 tags: extensions, csharp, errors
 Bonsai compiles script extensions, which are Extensions/*.cs, with the CodeDOM C# 5 compiler in every
-release up to 2.9.3, not with Roslyn. String interpolation, ?. and ?[], nameof, expression bodied members, auto property
-initializers, out var, using var and pattern matching all fail at load with CS1056, CS1002 and
-friends. Write C# 5 only: string.Format instead of interpolation, an explicit null check instead of
-?., and `as` plus a null test instead of `is T x`.
-source: ScriptExtensionsProvider.cs:164-166; bonsai-rx.org scripting extensions docs
+release up to 2.9.3, not with Roslyn, so newer syntax fails at load with CS1056, CS1525, CS1519,
+CS1002, CS1003, CS1026 or CS0103. String interpolation gives CS1056, ?. gives CS1525, nameof gives
+CS0103, expression bodied members and auto property initializers give CS1519 or CS1002, and out var,
+using var and pattern matching give CS1026 and CS1002. Write C# 5 only: string.Format instead of
+interpolation, an explicit null check instead of ?., and `as` plus a null test instead of `is T x`.
+source: ScriptExtensionsProvider.cs:164-166; bonsai-rx.org scripting extensions docs; each construct compiled with the .NET Framework 4.8 csc.exe, which supports up to C# 5, 2026-12-19
 
 ## EXT3
 tags: extensions, csharp, packages
@@ -107,6 +108,29 @@ compiles out of process with Roslyn through a portable .NET 8 Bonsai.Build tool,
 LangVersion load bearing, caches output in .bonsai/Build (gitignore it) and makes the .NET 8 runtime a
 requirement (#2723). Until a release ships it, assume C# 5.
 source: PR #2707; issue #2723
+
+## EXT15
+tags: extensions, csharp, operators
+The editor's template for a new CSharpTransform node writes: `using Bonsai; using System; using
+System.ComponentModel; using System.Collections.Generic; using System.Linq; using
+System.Reactive.Linq; [Combinator] [Description("")]
+[WorkflowElementCategory(ElementCategory.Transform)] public class TransformScript { public
+IObservable<int> Process(IObservable<int> source) { return source.Select(value => value); } }`. Bonsai
+calls the public method named Process, and the class sits in the global namespace (EXT10). The
+template copies the upstream output type into both places, so change the return type to what the
+transform produces, and keep the body C# 5 (EXT1).
+source: ScriptComponentEditor.cs:160-198 and CSharpScript.cs:87-95 at tag 2.9.3; CombinatorAttribute.cs:45
+
+## EXT16
+tags: extensions, csharp, operators, sinks
+The other script templates change only the category and the body. CSharpSource writes `public
+IObservable<int> Process()` returning `Observable.Return(0)`, CSharpSink keeps the input type and
+returns `source.Do(value => Console.WriteLine(value))`, and CSharpCombinator returns `source`. The
+editor offers to save the file in Extensions as the category plus Script, such as SinkScript.cs, adds
+usings for Bonsai, System, System.ComponentModel, System.Collections.Generic, System.Linq,
+System.Reactive.Linq and the input type's namespace, and the node stays a placeholder until
+Extensions are reloaded (EXT6).
+source: ScriptComponentEditor.cs:24,112,137-141,160-198 and CSharpScript.cs:13,48-105 at tag 2.9.3
 
 ## XML1
 tags: xml, namespaces, serialization
@@ -244,6 +268,16 @@ read, and are rewritten wholesale when saved. Copy and paste between workflows i
 clipboard, which is how snippets are shared.
 source: WorkflowBuilder.cs:596-673; 2.9.0 release notes
 
+## XML20
+tags: xml, operators, editing, errors
+Call getOperator for every operator before writing it into a workflow, not only the unfamiliar ones.
+In a rehearsal a model looked up two of nine operators and guessed the rest, and a guessed property
+or a chain of mismatched types still loads (XML7) and fails only at build. getOperator gives the
+summary, the properties with types and defaults, the xmlns and the exact XML, and a name in two
+packages, such as Threshold in Bonsai.Vision and Bonsai.Dsp, comes back with both. Workflows already
+in the folder are examples to check, not chains to copy: they can be wrong.
+source: BonsaiTools.cs getOperator; CatalogueFormatter.cs FormatOperator; observed in panel rehearsals, December 2026
+
 ## INC1
 tags: includes, paths, errors
 Relative include paths resolve against the top level workflow's directory, at every nesting depth,
@@ -308,6 +342,40 @@ it. Externalized properties become include properties, so values that differ bet
 per node overrides. Set the overrides in a later editWorkflow call. Includes do not scope subjects
 (INC4).
 source: EditorForm.cs SaveWorkflowExtension; WorkflowEditingService.cs SaveAsWorkflow
+
+## INC9
+tags: includes, sinks, logging, extensions
+Included workflows do computation only: keep CsvWriter and other file sinks out of an Extensions
+include, emit its results through a WorkflowOutput, and do the saving in the top level workflow that
+includes it. This is a design convention, not an engine constraint, since Bonsai builds a sink in an
+include like any other node. It keeps the include reusable and every file name in one place, and it
+stops two instances of the include from writing to the same file (RT30). A workflow has at most one
+WorkflowOutput and it must be a terminal node, with no successors, so join several results with Zip
+or CombineLatest first.
+source: project convention; IncludeWorkflowBuilder.cs:433-434, ExpressionBuilderGraphExtensions.cs:969-981
+
+## INC10
+tags: includes, properties, mapping, editing
+An include exposes a property only through an ExternalizedMapping node at the included file's top
+level: <Expression xsi:type="ExternalizedMapping"><Property Name="DueTime" DisplayName="Delay"
+/></Expression>, with an <Edge> to the operator owning DueTime. DisplayName is optional and names the
+include property. editWorkflow can add an empty mapping with createNode ExternalizedMapping, the
+toolbox name without Builder, but cannot fill it: setProperty refuses its get only
+ExternalizedProperties as read only. With the user's agreement, edit the saved file, or ask the user
+to right click the node and choose Externalize Property. The includer sets <Delay>PT1S</Delay> on
+the include node (INC7).
+source: ExternalizedMappingBuilder.cs:16-29, ExternalizedMapping.cs:9-28, ExternalizedPropertyDescriptor.cs:26; Bonsai.Core.Tests IncludeWorkflow/SharedProperties/NestedOperator.bonsai; WorkflowElementLoader.cs:20-27,66-75; EditorForm.cs:765-786; WorkflowGraphView.cs:1456-1482; WorkflowEditingService.cs:477-507,870-873
+
+## INC11
+tags: includes, paths, headless, cli
+A run with --no-boot keeps the caller's working directory. Normally the bootstrapper starts the editor,
+or the --no-editor player, as a child whose working directory is the workflow's folder, which is what
+relative include paths resolve against (INC1). With --no-boot there is no child and nothing changes the
+directory, so a --no-boot --no-editor run resolves relative includes and compiles Extensions/*.cs
+scripts from wherever it was started. Compiled assemblies in the workflow's own Extensions folder are
+still registered, because that path is built from the absolute workflow path. Start the run from the
+workflow's folder, or drop --no-boot.
+source: Program.cs:63,102,120-126,165-181,270-316, ConfigurationHelper.cs:198-223, WorkflowRunner.cs, ScriptExtensionsProvider.cs:85 and IncludeWorkflowBuilder.cs:354 at tag 2.9.3
 
 ## PKG1
 tags: packages, environment, git
@@ -464,7 +532,7 @@ Bonsai.Dsp.Design.
 source: generated by bonsai-mcp scan of Bonsai.Dsp 42.42.42-dev0, 2026-12-02
 
 ## PKG19
-tags: packages, operators, install
+tags: packages, operators, install, vision
 Bonsai.Vision provides image processing under the cv prefix, among them CameraCapture, FileCapture,
 VideoWriter, ImageWriter, LoadImage, SaveImage, Grayscale, ConvertColor, Threshold, HsvThreshold,
 RangeThreshold, Smooth, Crop, Resize, Flip, FindContours, BinaryRegionAnalysis, LargestBinaryRegion,
@@ -857,11 +925,21 @@ RenderFrame, and draw order follows node order.
 source: BonVision documentation
 
 ## RT37
-tags: data-types, operators
+tags: data-types, operators, vision
 Bonsai.Vision and Bonsai.Dsp exchange OpenCV.Net IplImage and Mat values, not System.Drawing types,
 and Dsp buffers are channels by samples. The IronPython scripting package is Python 2 and has no
 numpy.
 source: the package assemblies and their READMEs
+
+## RT38
+tags: vision, operators, data-types, errors
+FindContours does not feed LargestBinaryRegion directly. The tracking chain is Threshold (IplImage to
+IplImage), FindContours (IplImage to Contours), BinaryRegionAnalysis (Contours to
+ConnectedComponentCollection), then LargestBinaryRegion (ConnectedComponentCollection to
+ConnectedComponent), and Centroid, or a MemberSelector on Centroid, gives the Point2f position.
+LargestBinaryRegion accepts nothing but a ConnectedComponentCollection, so FindContours wired straight
+into it fails at build with "No method overload found for the given arguments".
+source: Bonsai.Vision Threshold.cs:14, FindContours.cs:14, BinaryRegionAnalysis.cs:19,68, LargestBinaryRegion.cs:14,26, Centroid.cs:188, ConnectedComponent.cs:16; ExpressionBuilder.cs:783
 
 ## HARP1
 tags: harp, devices
