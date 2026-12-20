@@ -99,7 +99,7 @@ Lists the operators installed in a Bonsai project, read from the packages in its
 
 | Argument | Type | Description |
 |---|---|---|
-| `projectDir` | string | A folder with `.bonsai\Bonsai.config` at or above it. Defaults to the project of the active editor, else the current directory. |
+| `projectDir` | string | A folder with `.bonsai\Bonsai.config` at or above it. Defaults to the project of the active editor, else the current directory. Outside any project, the environment of a running editor is used, as described below. |
 | `workflowPath` | string | A workflow whose project to scan, as an alternative to `projectDir`. |
 | `filter` | string | Case-insensitive substring match on operator name, namespace and summary. |
 | `namespace` | string | Only namespaces containing this text. |
@@ -107,6 +107,8 @@ Lists the operators installed in a Bonsai project, read from the packages in its
 | `refresh` | boolean | Scan again even when a cached catalogue exists. |
 
 Without a filter the result is a compact index of namespaces, because the full list for a typical project runs to tens of thousands of tokens. With `filter`, `namespace` or `category` the matching operators are listed one per line, grouped by namespace with the xmlns declaration of each.
+
+The project is the nearest folder at or above the target that contains `.bonsai\Bonsai.config`. A workflow that has never been saved has no such folder, because an editor started on no workflow treats My Documents as its folder. In that case the catalogue comes from the environment the running editor was started from. The editor reads its packages from the `Bonsai.config` beside its own `Bonsai.exe`, so an editor started from `<environment>\.bonsai\Bonsai.exe` belongs to that environment, and a global install whose folder holds a `Bonsai.config` is used the same way. The editor that the live bridge would call comes first, then the active editor, then the only editor; several editors started from the same environment count as one. The first line of the result then names the editor and the environment, for example `using the environment of the running Bonsai editor (pid 1234): C:\demo, because 'C:\Users\me\Documents' is not inside a Bonsai project`. When several editors run from different environments and none can be singled out, or the chosen editor has no `Bonsai.config` beside its executable, the error lists the editors and asks for a `projectDir` inside the environment to use.
 
 The scanner applies the same rules as the editor toolbox, using metadata-only reflection: no package code is executed. The first scan of a project takes a few seconds. Results are cached in `%LOCALAPPDATA%\bonsai-mcp\catalogue` and reused until the package configuration or one of the referenced assemblies changes.
 
@@ -117,7 +119,7 @@ Returns everything about one installed operator: its kind and categories, the fu
 | Argument | Type | Description |
 |---|---|---|
 | `name` | string | Required. The operator name, its `xsi:type` name or its full type name, matched case-insensitively. |
-| `projectDir` | string | The project to search. Same default as `getOperatorCatalogue`. |
+| `projectDir` | string | The project to search. Same default and the same fallback to the environment of a running editor as `getOperatorCatalogue`. |
 | `workflowPath` | string | A workflow whose project to search, as an alternative to `projectDir`. |
 
 When no operator matches, the error lists up to ten operators whose names contain the requested text.
